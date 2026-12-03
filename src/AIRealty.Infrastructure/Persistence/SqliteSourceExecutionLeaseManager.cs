@@ -81,7 +81,7 @@ WHERE SourceExecutionLeases.ExpiresUtc <= {now};", cancellationToken);
             {
                 await using var db = await _factory.CreateDbContextAsync();
                 await db.Database.ExecuteSqlInterpolatedAsync(
-                    $"DELETE FROM SourceExecutionLeases WHERE SourceId = {sourceId} AND OwnerToken = {ownerToken};");
+                    $"DELETE FROM SourceExecutionLeases WHERE SourceId = {_sourceId} AND OwnerToken = {_ownerToken};");
             }
             finally { _lost.Dispose(); }
         }
