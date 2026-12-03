@@ -226,3 +226,49 @@ AI-REALTY имеет два равноправных контура поиска
 
 ### Следующий шаг
 Расширить EF Core модель до остальных сущностей полной спецификации, добавить первую миграцию и тесты SQLite для остальных связей и ограничений. После проверки persistence перейти к подготовке первых источников данных для двух контуров поиска.
+
+
+## 2026-12-03 — Запись 006: полная модель SQLite и первая миграция
+
+### Проверка перед работой
+- Повторно прочитаны контрольная точка, журнал, архитектура, DATA_MODEL_MVP и оба ADR из GitHub.
+- Проверен актуальный main HEAD: 83129645c9670ab803d8e05bd5223828eace1056.
+- Сверены фактические сущности, AppDbContext, интерфейс IAppDbContext, тесты, package versions и WPF startup. Подтверждено, что на предыдущем этапе существовали только 8 базовых сущностей и миграций не было.
+
+### Выполнено
+1. Добавлены доменные сущности ListingSnapshot, DealRequest, DealRequestLocation, ContactListing, AIAnalysis, CollectionRun и PropertyMatchCandidate.
+2. Source расширен датами LastAttemptUtc и LastSuccessUtc.
+3. Listing расширен NormalizedUrl, PropertyType, Floor, FloorsTotal, Region, PublishedUtc и SourceUpdatedUtc.
+4. IAppDbContext расширен DbSet для всех таблиц модели.
+5. AppDbContext дополнен связями и индексами для всех 15 сущностей, частичными уникальными индексами и CHECK constraints по спецификации.
+6. Добавлена начальная миграция 20261203170000_InitialCreate для полной схемы.
+7. Добавлен DatabaseMigrationHostedService: проверяет ожидающие миграции, делает резервную копию существующей файловой БД в папку backups перед обновлением и применяет миграции через EF Core.
+8. Сервис миграций подключён в Infrastructure DI; Generic Host выполняет его до открытия главного окна WPF.
+9. Добавлены тесты создания всех таблиц, проверки миграции через MigrateAsync и ограничений диапазонов/evidence/match candidate.
+10. Код и тесты проверены Windows GitHub Actions.
+
+### Проверка CI
+- Workflow run: 47140117539.
+- Commit: c2cc2d20b3d6f2208cc3c3b4e096b1e4527b88c3.
+- Restore: успешно.
+- Release build: успешно, 0 warnings, 0 errors.
+- Domain.Tests: 3/3 passed.
+- Infrastructure.Tests: 7/7 passed.
+- Итого: 10/10 тестов, 0 failed, 0 skipped.
+- Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47140117539.
+
+### Технические оговорки
+- Первая миграция написана вручную через MigrationBuilder.Sql, поскольку в рабочей среде не было установленного .NET SDK; проверка фактического применения выполнена в Windows CI.
+- EF Core model snapshot и design-time factory ещё не добавлены. Перед следующей миграцией их нужно добавить, чтобы штатно сравнивать модель и генерировать последующие migration diffs.
+- Backup создаётся только если обнаружены ожидающие миграции и существует непустая файловая БД. Ротация старых backup-файлов пока не реализована.
+- CI компилирует WPF, но не запускает графическое приложение; runtime smoke test на Windows ещё нужен.
+
+### Не сделано
+- Не проверен фактический запуск приложения на Windows 10/11.
+- Не реализованы полноценные WPF страницы, ViewModels и навигационные сценарии.
+- Не подключены реальные источники объявлений, объектов и контактов.
+- Не выбраны AI provider, map provider и secure secrets storage.
+- Не реализованы scheduler и collection orchestration; сейчас добавлен только журнал сущности CollectionRun и инфраструктурный запуск миграций.
+
+### Следующий шаг
+Добавить EF Core model snapshot и design-time factory; затем проверить запуск WPF на Windows. После этого перейти к исследованию и отбору первых законно доступных источников для обоих контуров поиска.
