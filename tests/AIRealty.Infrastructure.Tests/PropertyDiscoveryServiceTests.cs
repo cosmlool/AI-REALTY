@@ -1,0 +1,84 @@
+using AIRealty.Application.Abstractions;
+using AIRealty.Application.Contracts;
+using AIRealty.Application.Services;
+using AIRealty.Domain.Entities;
+using AIRealty.Infrastructure.Persistence;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace AIRealty.Infrastructure.Tests;
+
+public sealed class PropertyDiscoveryServiceTests
+{
+    [Fact]
+    public async Task PersistsPropertyLeadWithoutPromotingItToVerifiedProperty()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = new Source
+        {
+            Code = "property-feed", DisplayName = "Property feed", AdapterKind = "PropertyDiscovery",
+            SourceCategory = "MapCatalog", CreatedUtc = DateTimeOffset.UtcNow, UpdatedUtc = DateTimeOffset.UtcNow
+        };
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+
+        var adapter = new FakePropertyAdapter();
+        var service = new PropertyDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+        var result = await service.DiscoverAsync(source.Id, "офис", CancellationToken.None);
+
+        Assert.Equal("Completed", result.Status);
+        Assert.Equal(1, result.ItemsCreated);
+        var lead = await db.PropertyLeads.SingleAsync();
+        Assert.Equal("New", lead.DiscoveryStatus);
+        Assert.Null(lead.PromotedPropertyId);
+        Assert.Equal("Москва", lead.City);
+        Assert.Empty(await db.Properties.ToListAsync());
+        Assert.Equal(1, await db.CollectionRuns.CountAsync());
+    }
+
+    [Fact]
+    public async Task RepeatedExternalIdUpdatesExistingLeadInsteadOfDuplicating()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = new Source
+        {
+            Code = "property-feed", DisplayName = "Property feed", AdapterKind = "PropertyDiscovery",
+            SourceCategory = "MapCatalog", CreatedUtc = DateTimeOffset.UtcNow, UpdatedUtc = DateTimeOffset.UtcNow
+        };
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+
+        var adapter = new FakePropertyAdapter();
+        var service = new PropertyDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+        await service.DiscoverAsync(source.Id, null, CancellationToken.None);
+        adapter.Record = adapter.Record with { RawJson = """{"version":2}""", DisplayName = "Бизнес-центр 2" };
+        var result = await service.DiscoverAsync(source.Id, null, CancellationToken.None);
+
+        Assert.Equal(1, result.ItemsUpdated);
+        Assert.Equal(1, await db.PropertyLeads.CountAsync());
+        Assert.Equal("Бизнес-центр 2", (await db.PropertyLeads.SingleAsync()).DisplayName);
+    }
+
+    private sealed class FakePropertyAdapter : IPropertyDiscoveryAdapter
+    {
+        public string Key => "property-feed";
+        public string DisplayName => "Property feed";
+        public PropertyDiscoveryRecord Record { get; set; } = new(
+            "object-1", "https://example.test/property/1", "Бизнес-центр", "Office",
+            "Москва, Тверская, 1", "Москва", "Москва", "ЦАО", 55_750_000, 37_610_000,
+            12_500, """{"version":1}""", DateTimeOffset.UtcNow);
+
+        public Task<IReadOnlyList<PropertyDiscoveryRecord>> DiscoverAsync(
+            PropertyDiscoveryRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PropertyDiscoveryRecord>>([Record]);
+    }
+}
