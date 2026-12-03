@@ -103,6 +103,7 @@ public sealed class OwnerDiscoveryService(
                     warnings.Add("Owner record rejected: external ID and source URL point to different records.");
                     continue;
                 }
+                var hasTracked = hasByIdentity || hasByUrl;
                 if (!hasByIdentity && hasByUrl)
                     tracked = byUrl;
 
@@ -151,6 +152,7 @@ public sealed class OwnerDiscoveryService(
                             batch[identityKey] = tracked;
                             if (evidenceUrl is not null)
                                 batch[$"url:{evidenceUrl}"] = tracked;
+                            hasTracked = true;
                         }
                     }
                 }
@@ -164,8 +166,11 @@ public sealed class OwnerDiscoveryService(
                 var claimedRole = string.IsNullOrWhiteSpace(record.ClaimedRole)
                     ? "Unknown" : record.ClaimedRole.Trim();
 
-                if (batch.TryGetValue(evidenceUrl, out tracked))
+                if (hasTracked)
                 {
+                    batch[identityKey] = tracked;
+                    if (evidenceUrl is not null)
+                        batch[$"url:{evidenceUrl}"] = tracked;
                     var changed = false;
                     if (!string.Equals(tracked.Contact.DisplayName, displayName, StringComparison.Ordinal))
                     {
