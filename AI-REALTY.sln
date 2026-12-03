@@ -1,0 +1,36 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AIRealty.Domain", "src\AIRealty.Domain\AIRealty.Domain.csproj", "{11A00001-1111-4111-8111-111111111111}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AIRealty.Application", "src\AIRealty.Application\AIRealty.Application.csproj", "{11A00002-1111-4111-8111-111111111111}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AIRealty.Infrastructure", "src\AIRealty.Infrastructure\AIRealty.Infrastructure.csproj", "{11A00003-1111-4111-8111-111111111111}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AIRealty.Integrations", "src\AIRealty.Integrations\AIRealty.Integrations.csproj", "{11A00004-1111-4111-8111-111111111111}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AIRealty.Desktop", "src\AIRealty.Desktop\AIRealty.Desktop.csproj", "{11A00005-1111-4111-8111-111111111111}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AIRealty.Domain.Tests", "tests\AIRealty.Domain.Tests\AIRealty.Domain.Tests.csproj", "{11A00006-1111-4111-8111-111111111111}"
+EndProject
+Global
+  GlobalSection(SolutionConfigurationPlatforms) = preSolution
+    Debug|Any CPU = Debug|Any CPU
+    Release|Any CPU = Release|Any CPU
+  EndGlobalSection
+  GlobalSection(ProjectConfigurationPlatforms) = postSolution
+    {11A00001-1111-4111-8111-111111111111}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {11A00001-1111-4111-8111-111111111111}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {11A00002-1111-4111-8111-111111111111}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {11A00002-1111-4111-8111-111111111111}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {11A00003-1111-4111-8111-111111111111}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {11A00003-1111-4111-8111-111111111111}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {11A00004-1111-4111-8111-111111111111}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {11A00004-1111-4111-8111-111111111111}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {11A00005-1111-4111-8111-111111111111}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {11A00005-1111-4111-8111-111111111111}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {11A00006-1111-4111-8111-111111111111}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {11A00006-1111-4111-8111-111111111111}.Debug|Any CPU.Build.0 = Debug|Any CPU
+  EndGlobalSection
+EndGlobal
