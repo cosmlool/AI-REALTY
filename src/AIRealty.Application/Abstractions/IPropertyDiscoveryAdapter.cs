@@ -2,10 +2,8 @@ using AIRealty.Application.Contracts;
 
 namespace AIRealty.Application.Abstractions;
 
-public interface IPropertyDiscoveryAdapter
+public interface IPropertyDiscoveryAdapter : ISourceAdapterDescriptor
 {
-    string Key { get; }
-    string DisplayName { get; }
     Task<IReadOnlyList<PropertyDiscoveryRecord>> DiscoverAsync(
         PropertyDiscoveryRequest request,
         CancellationToken cancellationToken);
