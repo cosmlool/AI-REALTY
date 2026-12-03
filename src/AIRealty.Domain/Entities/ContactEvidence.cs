@@ -7,6 +7,7 @@ public sealed class ContactEvidence
     public long? OwnerLeadId { get; set; }
     public long? SourceId { get; set; }
     public string EvidenceType { get; set; } = "Other";
+    public string? ExternalRecordId { get; set; }
     public string? EvidenceUrl { get; set; }
     public string? EvidenceTitle { get; set; }
     public string? EvidenceExcerpt { get; set; }
