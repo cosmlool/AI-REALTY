@@ -23,6 +23,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CollectionRun> CollectionRuns => Set<CollectionRun>();
     public DbSet<PropertyMatchCandidate> PropertyMatchCandidates => Set<PropertyMatchCandidate>();
 
+    public async Task<IAppDbTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
+    {
+        var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        return new AppDbTransaction(transaction);
+    }
+
+    public void ClearChangeTracker() => ChangeTracker.Clear();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Source>(b =>
