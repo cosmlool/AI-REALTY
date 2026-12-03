@@ -1,7 +1,7 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-03
-Версия документа: 1.10
+Версия документа: 1.11
 Статус: listing ingestion, canonical normalization, PropertyDiscoveryService, OwnerDiscoveryService и миграция ContactEvidence.ExternalRecordId подтверждены Windows CI
 
 ## Назначение
