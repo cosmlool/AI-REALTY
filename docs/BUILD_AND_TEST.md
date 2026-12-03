@@ -64,3 +64,10 @@ GitHub Actions workflow `.github/workflows/build.yml` выполняет restore
 - Ручной snapshot был неполным; заменён EF-generated snapshot с полной relational metadata.
 - Диагностический `SnapshotProbe` не сохраняется как миграция: он выявил только расхождение snapshot с уже существующей схемой именования таблиц/индексов.
 - Проверка после замены: Windows CI run 47143939849 (restore/build/tests/CLI) ещё выполнялся на момент записи.
+## EF Core 10.0.13 и startup smoke test
+
+- EF Core runtime, SQLite provider, Design package и локальный `dotnet-ef` закреплены на 10.0.13.
+- Ручной snapshot заменён EF-generated snapshot с полной relational metadata.
+- Windows CI run 47143939849: Release build — 0 warnings / 0 errors; 11 tests passed (3 Domain + 8 Infrastructure); `has-pending-model-changes` — no changes.
+- Добавлен `DatabaseStartupTests`, проверяющий старт Generic Host и автоматическое применение миграций на временной файловой SQLite БД.
+- Проверка нового теста выполняется в run 47144361082; итог ожидается.
