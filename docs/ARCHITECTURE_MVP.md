@@ -1,7 +1,7 @@
 # Архитектура AI-REALTY — MVP
 
 Дата: 2026-12-03
-Статус: базовый стек и расширенная модель данных для двух контуров поиска спроектированы; исходный код ещё не создан
+Статус: создан начальный .NET solution, доменные сущности двух контуров, контракты адаптеров, SQLite DbContext и WPF-каркас; сборка и тесты ожидают проверки на Windows runner
 
 ## 1. Цель MVP
 
@@ -52,7 +52,7 @@ Generic Host предоставляет dependency injection, logging, configura
 
 ## 4. Целевая структура решения
 
-Предлагаемая структура solution (будет создана на этапе каркаса):
+Созданная структура solution:
 
 - `src/AIRealty.Desktop` — WPF views, view models, navigation, app composition.
 - `src/AIRealty.Application` — use cases, DTO, interfaces, orchestration.
@@ -168,9 +168,9 @@ AI Provider принимает минимально необходимый JSON 
 
 ## 12. Следующий этап
 
-1. Создать .NET 10 solution: Domain, Application, Infrastructure, Integrations, Desktop и тестовые проекты.
-2. Реализовать EF Core entities/configurations для объявлений, прямого обнаружения объектов и контактов.
-3. Подключить SQLite, первую миграцию и интеграционные тесты ограничений/связей.
-4. Создать минимальный запускаемый WPF-каркас с MVVM и Generic Host.
-5. Проверить сборку и запуск на целевой Windows-конфигурации.
+1. Получить успешный результат Windows CI: restore, Release build и тесты; исправить выявленные ошибки.
+2. Расширить EF Core модель до остальных сущностей из docs/DATA_MODEL_MVP.md (snapshots, заявки, история сбора, AI analysis, кандидаты дублей).
+3. Добавить EF Core migrations, начальную миграцию и безопасный запуск обновления локальной SQLite БД.
+4. Покрыть SQLite-ограничения и ключевые сценарии Application тестами.
+5. Проверить WPF-запуск на Windows и затем перейти к списку/оценке первых источников обоих поисковых контуров.
 
