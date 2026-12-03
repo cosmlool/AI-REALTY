@@ -6,9 +6,7 @@ public sealed partial class AddContactEvidenceExternalRecordId : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropIndex(
-            name: "IX_ContactEvidence_SourceId",
-            table: "ContactEvidence");
+        migrationBuilder.Sql("DROP INDEX IF EXISTS \"IX_ContactEvidence_SourceId\";");
 
         migrationBuilder.AddColumn<string>(
             name: "ExternalRecordId",
@@ -34,9 +32,7 @@ public sealed partial class AddContactEvidenceExternalRecordId : Migration
             name: "ExternalRecordId",
             table: "ContactEvidence");
 
-        migrationBuilder.CreateIndex(
-            name: "IX_ContactEvidence_SourceId",
-            table: "ContactEvidence",
-            column: "SourceId");
+        migrationBuilder.Sql(
+            "CREATE INDEX IF NOT EXISTS \"IX_ContactEvidence_SourceId\" ON \"ContactEvidence\" (\"SourceId\");");
     }
 }
