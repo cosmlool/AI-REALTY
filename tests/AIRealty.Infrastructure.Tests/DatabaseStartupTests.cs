@@ -19,9 +19,9 @@ public sealed class DatabaseStartupTests
         Directory.CreateDirectory(dataDirectory);
         var databasePath = Path.Combine(dataDirectory, "startup-test.db");
 
-        using var host = Host.CreateDefaultBuilder()
+        var host = Host.CreateDefaultBuilder()
             .ConfigureServices(services =>
-                services.AddInfrastructure($"Data Source={databasePath};Foreign Keys=True"))
+                services.AddInfrastructure($"Data Source={databasePath};Foreign Keys=True;Pooling=False"))
             .Build();
 
         try
@@ -38,6 +38,7 @@ public sealed class DatabaseStartupTests
         finally
         {
             await host.StopAsync();
+            host.Dispose();
             if (Directory.Exists(dataDirectory))
             {
                 Directory.Delete(dataDirectory, recursive: true);
