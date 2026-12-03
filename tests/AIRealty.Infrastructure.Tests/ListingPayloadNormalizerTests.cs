@@ -19,8 +19,8 @@ public sealed class ListingPayloadNormalizerTests
               "currencyCode": "rub",
               "pricePeriod": "Month",
               "areaHundredthsSqm": 12575,
-              "latitudeE6": 55.75,
-              "longitudeE6": 37.61
+              "latitudeE6": 55_750_000,
+              "longitudeE6": 37_610_000
             }
             """);
 
