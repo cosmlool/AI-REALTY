@@ -41,7 +41,7 @@ public partial class App : Application
     {
         if (_host is not null)
         {
-            await _host.StopAsync(TimeSpan.FromSeconds(5));
+            await _host.StopAsync();
             _host.Dispose();
         }
 
