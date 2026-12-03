@@ -2,7 +2,7 @@
 
 Дата: 2026-12-03
 Версия документа: 1.0
-Статус: полная MVP-модель SQLite из 15 сущностей, EF Core 10.0.13 и сгенерированный model snapshot; базовый CI зелёный, startup smoke test добавлен и исправлена очистка временной SQLite БД, повторный CI выполняется
+Статус: полная MVP-модель SQLite из 15 сущностей, EF Core 10.0.13 и сгенерированный model snapshot; Release build, все 12 тестов и проверка EF snapshot проходят в Windows CI, startup pipeline подтверждён тестом
 
 ## Назначение
 
@@ -44,7 +44,7 @@ AI-REALTY — персональное Windows-приложение для по�
 - NuGet Audit блокировал restore из-за уязвимых транзитивных версий 9.0.0; после согласованного обновления пакетов restore и Release build проходят без предупреждений и ошибок.
 - Первоначальный ручной snapshot заменён полным EF-generated snapshot (1141 строка) с relational metadata. Временный диагностический step удалён из workflow.
 - Windows CI run 47143939849 для commit `d92b802c73346ac915667b3768fddcc84d7a0d49` завершился успешно: Release build — 0 warnings / 0 errors; 11 тестов прошли (3 Domain + 8 Infrastructure); EF CLI сообщил `No changes have been made to the model since the last migration`. Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47143939849.
-- Добавлен `DatabaseStartupTests`: проверяет запуск Generic Host, автоматическое применение миграций и доступность SQLite после старта. Первый тестовый прогон обнаружил блокировку файла при cleanup; добавлены явное освобождение Host и `Pooling=False` в тестовом connection string. Повторный Windows CI run 47144651868 для commit `0153336f9fce17eb6b786fd08f70ae513dd90d3e` выполняется.
+- Добавлен `DatabaseStartupTests`: проверяет запуск Generic Host, автоматическое применение миграций и доступность SQLite после старта. Первый тестовый прогон обнаружил блокировку файла при cleanup; добавлены явное освобождение Host и `Pooling=False` в тестовом connection string. Повторный Windows CI run 47144651868 для commit `0153336f9fce17eb6b786fd08f70ae513dd90d3e` завершился успешно: Release build — 0 warnings / 0 errors; 12 тестов прошли (3 Domain + 9 Infrastructure); EF CLI подтвердил отсутствие pending model changes. Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47144651868.
 - Реальные источники, карта, AI-провайдер, полноценная навигация и установщик ещё не созданы.
 
 ## Принятый технологический стек MVP
@@ -120,4 +120,4 @@ AI-REALTY — персональное Windows-приложение для по�
 
 ## Следующий этап
 
-Подтвердить CI run 47144651868 с исправленным DatabaseStartupTests: Host должен запускаться, применять SQLite migration и предоставлять готовую БД до открытия UI. Затем перейти к первым разрешённым источникам данных для обоих контуров поиска и определить минимальную вертикаль сбора.
+Подтверждён startup pipeline через DatabaseStartupTests: Host запускается, автоматически применяет SQLite migration и предоставляет готовую БД. Следующий этап: исследовать разрешённые источники объявлений и прямого поиска объектов/организаций для Москвы и МО, зафиксировать условия доступа, API/экспорт, ограничения частоты и доступные поля; выбрать первый источник для интеграции.
