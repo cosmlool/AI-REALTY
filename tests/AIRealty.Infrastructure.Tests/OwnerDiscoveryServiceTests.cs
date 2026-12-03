@@ -1,0 +1,135 @@
+using AIRealty.Application.Abstractions;
+using AIRealty.Application.Contracts;
+using AIRealty.Application.Services;
+using AIRealty.Domain.Entities;
+using AIRealty.Infrastructure.Persistence;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace AIRealty.Infrastructure.Tests;
+
+public sealed class OwnerDiscoveryServiceTests
+{
+    [Fact]
+    public async Task PersistsUnverifiedOwnerLeadAndUncheckedEvidence()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = await AddSourceAsync(db);
+        var adapter = new FakeOwnerAdapter();
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+
+        var result = await service.DiscoverAsync(source.Id, "арендодатель", "Москва, Тверская, 1", CancellationToken.None);
+
+        Assert.Equal("Completed", result.Status);
+        Assert.Equal(1, result.ItemsCreated);
+        var lead = await db.OwnerLeads.SingleAsync();
+        var contact = await db.Contacts.SingleAsync();
+        var evidence = await db.ContactEvidence.SingleAsync();
+        Assert.Equal(contact.Id, lead.ContactId);
+        Assert.Equal("Управляющая компания", lead.ClaimedRole);
+        Assert.Equal("Unverified", lead.VerificationStatus);
+        Assert.Equal("Unchecked", evidence.VerificationStatus);
+        Assert.Equal(source.Id, evidence.SourceId);
+        Assert.Equal("https://example.test/contacts/1", evidence.EvidenceUrl);
+    }
+
+    [Fact]
+    public async Task RepeatedSourceUrlUpdatesExistingLeadAndEvidence()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = await AddSourceAsync(db);
+        var adapter = new FakeOwnerAdapter();
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+
+        await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
+        adapter.Records = [adapter.Records[0] with
+        {
+            DisplayName = "Новое название",
+            ClaimedRole = "Брокер",
+            EvidenceExcerpt = "Обновлённое описание"
+        }];
+        var result = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
+
+        Assert.Equal(1, result.ItemsUpdated);
+        Assert.Equal(1, await db.Contacts.CountAsync());
+        Assert.Equal(1, await db.OwnerLeads.CountAsync());
+        Assert.Equal(1, await db.ContactEvidence.CountAsync());
+        Assert.Equal("Новое название", (await db.Contacts.SingleAsync()).DisplayName);
+        Assert.Equal("Брокер", (await db.OwnerLeads.SingleAsync()).ClaimedRole);
+        Assert.Equal("Unverified", (await db.OwnerLeads.SingleAsync()).VerificationStatus);
+    }
+
+    [Fact]
+    public async Task DoesNotMergeDifferentRecordsByDisplayNameAndRejectsMissingEvidenceUrl()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = await AddSourceAsync(db);
+        var adapter = new FakeOwnerAdapter();
+        var sameName = adapter.Records[0] with
+        {
+            ExternalRecordId = "owner-2",
+            SourceUrl = "https://example.test/contacts/2"
+        };
+        var noEvidence = adapter.Records[0] with
+        {
+            ExternalRecordId = "owner-3",
+            SourceUrl = "javascript:alert(1)"
+        };
+        adapter.Records = [adapter.Records[0], sameName, noEvidence];
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+
+        var result = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
+
+        Assert.Equal(2, result.ItemsCreated);
+        Assert.Equal(1, result.ItemsRejected);
+        Assert.Equal(2, await db.Contacts.CountAsync());
+        Assert.Equal(2, await db.OwnerLeads.CountAsync());
+        Assert.Equal(2, await db.ContactEvidence.CountAsync());
+    }
+
+    private static async Task<Source> AddSourceAsync(AppDbContext db)
+    {
+        var source = new Source
+        {
+            Code = "owner-feed",
+            DisplayName = "Owner feed",
+            AdapterKind = "OwnerDiscovery",
+            SourceCategory = "CorporateWebsite",
+            CreatedUtc = DateTimeOffset.UtcNow,
+            UpdatedUtc = DateTimeOffset.UtcNow
+        };
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+        return source;
+    }
+
+    private sealed class FakeOwnerAdapter : IOwnerDiscoveryAdapter
+    {
+        public string Key => "owner-feed";
+        public string DisplayName => "Owner feed";
+        public IReadOnlyList<OwnerDiscoveryRecord> Records { get; set; } =
+        [
+            new("owner-1", "https://example.test/contacts/1", "ООО Пример",
+                "ООО Пример", "+7 (495) 123-45-67", "INFO@EXAMPLE.TEST",
+                "Управляющая компания", "Контакты управляющей компании",
+                "Указан телефон отдела аренды.", DateTimeOffset.UtcNow)
+        ];
+
+        public Task<IReadOnlyList<OwnerDiscoveryRecord>> DiscoverAsync(
+            OwnerDiscoveryRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(Records);
+    }
+}
