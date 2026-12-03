@@ -128,6 +128,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasKey(x => x.Id);
             b.HasIndex(x => x.PropertyContactId);
             b.HasIndex(x => x.OwnerLeadId);
+            b.HasIndex(x => new { x.SourceId, x.ExternalRecordId }).IsUnique().HasFilter("ExternalRecordId IS NOT NULL");
             b.HasOne<PropertyContact>().WithMany().HasForeignKey(x => x.PropertyContactId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<OwnerLead>().WithMany().HasForeignKey(x => x.OwnerLeadId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Source>().WithMany().HasForeignKey(x => x.SourceId).OnDelete(DeleteBehavior.Restrict);
