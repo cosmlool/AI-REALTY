@@ -71,4 +71,4 @@ GitHub Actions workflow `.github/workflows/build.yml` выполняет restore
 - Windows CI run 47143939849: Release build — 0 warnings / 0 errors; 11 tests passed (3 Domain + 8 Infrastructure); `has-pending-model-changes` — no changes.
 - Добавлен `DatabaseStartupTests`, проверяющий старт Generic Host и автоматическое применение миграций на временной файловой SQLite БД.
 - Первый run 47144361082 выявил блокировку файла при cleanup теста; тест исправлен явным освобождением Host и отключением SQLite pooling.
-- Повторная проверка: run 47144651868; результат ожидается.
+- Повторная проверка: run 47144651868 завершилась успешно. Release build — 0 warnings / 0 errors; 3 Domain + 9 Infrastructure tests passed; EF CLI подтвердил отсутствие pending model changes.
