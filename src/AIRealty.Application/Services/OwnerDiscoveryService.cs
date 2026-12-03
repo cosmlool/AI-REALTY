@@ -82,30 +82,75 @@ public sealed class OwnerDiscoveryService(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var evidenceUrl = NormalizeUrl(record.SourceUrl);
-                if (evidenceUrl is null || string.IsNullOrWhiteSpace(record.DisplayName) ||
+                var externalRecordId = Clean(record.ExternalRecordId);
+                if ((evidenceUrl is null && externalRecordId is null) ||
+                    string.IsNullOrWhiteSpace(record.DisplayName) ||
                     string.IsNullOrWhiteSpace(record.EvidenceTitle))
                 {
                     rejected++;
-                    warnings.Add("Owner record rejected: a valid source URL, display name and evidence title are required.");
+                    warnings.Add("Owner record rejected: a stable external record ID or valid HTTP(S) URL, display name and evidence title are required.");
                     continue;
                 }
 
-                if (!batch.TryGetValue(evidenceUrl, out var tracked))
+                var identityKey = externalRecordId is not null
+                    ? $"id:{externalRecordId}"
+                    : $"url:{evidenceUrl}";
+                var hasByIdentity = batch.TryGetValue(identityKey, out var tracked);
+                var hasByUrl = evidenceUrl is not null && batch.TryGetValue($"url:{evidenceUrl}", out var byUrl);
+                if (hasByIdentity && hasByUrl && !ReferenceEquals(tracked.Evidence, byUrl.Evidence))
                 {
-                    var existingEvidence = await db.ContactEvidence.SingleOrDefaultAsync(
-                        x => x.SourceId == source.Id && x.EvidenceUrl == evidenceUrl,
-                        cancellationToken);
+                    rejected++;
+                    warnings.Add("Owner record rejected: external ID and source URL point to different records.");
+                    continue;
+                }
+                if (!hasByIdentity && hasByUrl)
+                    tracked = byUrl;
 
+                if (!hasByIdentity && !hasByUrl)
+                {
+                    ContactEvidence? byExternalId = null;
+                    ContactEvidence? byEvidenceUrl = null;
+                    if (externalRecordId is not null)
+                    {
+                        byExternalId = await db.ContactEvidence.SingleOrDefaultAsync(
+                            x => x.SourceId == source.Id && x.ExternalRecordId == externalRecordId,
+                            cancellationToken);
+                    }
+                    if (evidenceUrl is not null)
+                    {
+                        byEvidenceUrl = await db.ContactEvidence.SingleOrDefaultAsync(
+                            x => x.SourceId == source.Id && x.EvidenceUrl == evidenceUrl,
+                            cancellationToken);
+                    }
+                    if (byExternalId is not null && byEvidenceUrl is not null &&
+                        byExternalId.Id != byEvidenceUrl.Id)
+                    {
+                        rejected++;
+                        warnings.Add("Owner record rejected: external ID and source URL match different saved records.");
+                        continue;
+                    }
+
+                    var existingEvidence = byExternalId ?? byEvidenceUrl;
                     if (existingEvidence?.OwnerLeadId is long existingOwnerLeadId)
                     {
                         var existingLead = await db.OwnerLeads.SingleOrDefaultAsync(
                             x => x.Id == existingOwnerLeadId, cancellationToken);
                         if (existingLead is not null)
                         {
+                            if (externalRecordId is not null &&
+                                existingEvidence.ExternalRecordId is not null &&
+                                existingEvidence.ExternalRecordId != externalRecordId)
+                            {
+                                rejected++;
+                                warnings.Add("Owner record rejected: the source URL is already assigned to a different external record ID.");
+                                continue;
+                            }
                             var existingContact = await db.Contacts.SingleAsync(
                                 x => x.Id == existingLead.ContactId, cancellationToken);
                             tracked = (existingLead, existingContact, existingEvidence);
-                            batch[evidenceUrl] = tracked;
+                            batch[identityKey] = tracked;
+                            if (evidenceUrl is not null)
+                                batch[$"url:{evidenceUrl}"] = tracked;
                         }
                     }
                 }
@@ -151,8 +196,12 @@ public sealed class OwnerDiscoveryService(
                     }
                     var title = record.EvidenceTitle.Trim();
                     var excerpt = Clean(record.EvidenceExcerpt);
-                    if (tracked.Evidence.EvidenceTitle != title || tracked.Evidence.EvidenceExcerpt != excerpt)
+                    if (tracked.Evidence.EvidenceTitle != title || tracked.Evidence.EvidenceExcerpt != excerpt ||
+                        tracked.Evidence.ExternalRecordId != externalRecordId ||
+                        tracked.Evidence.EvidenceUrl != evidenceUrl)
                         changed = true;
+                    tracked.Evidence.ExternalRecordId = externalRecordId ?? tracked.Evidence.ExternalRecordId;
+                    tracked.Evidence.EvidenceUrl = evidenceUrl ?? tracked.Evidence.EvidenceUrl;
                     tracked.Evidence.EvidenceTitle = title;
                     tracked.Evidence.EvidenceExcerpt = excerpt;
                     tracked.Evidence.CapturedUtc = observed;
@@ -191,6 +240,7 @@ public sealed class OwnerDiscoveryService(
                     SourceId = source.Id,
                     OwnerLeadId = null,
                     EvidenceType = "PublicSource",
+                    ExternalRecordId = externalRecordId,
                     EvidenceUrl = evidenceUrl,
                     EvidenceTitle = record.EvidenceTitle.Trim(),
                     EvidenceExcerpt = Clean(record.EvidenceExcerpt),
@@ -200,7 +250,9 @@ public sealed class OwnerDiscoveryService(
 
                 db.Contacts.Add(contact);
                 newItems.Add((lead, contact, evidence));
-                batch[evidenceUrl] = (lead, contact, evidence);
+                batch[identityKey] = (lead, contact, evidence);
+                if (evidenceUrl is not null)
+                    batch[$"url:{evidenceUrl}"] = (lead, contact, evidence);
                 created++;
             }
 
