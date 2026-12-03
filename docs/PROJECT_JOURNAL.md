@@ -732,7 +732,7 @@ AI-REALTY имеет два равноправных контура поиска
 - Migration target model: 8be733da; пересобрана после коррекции snapshot в 896b006c.
 - Architecture: e6ebca5f.
 - Временный workflow диагностики удалён коммитом 0c305a97.
-- Windows CI для финальной комбинации кода и обычного workflow ещё выполняется; этап не считать подтверждённым до success.
+- Финальный Windows CI run 47174285578 для commit dada17db93780a728d67406fe406246eb4a15e16 завершился success: Release build; Domain tests 3/3; Infrastructure tests 31/31; EF Core CLI: `No changes have been made to the model since the last migration`. Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47174285578.
 
 ### Ограничения
 - Сохранение OwnerDiscovery пока выполняется несколькими SaveChanges без общей транзакции. При сбое между этапами возможны частичные записи; это следующий технический шаг.
