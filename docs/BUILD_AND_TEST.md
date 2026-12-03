@@ -24,7 +24,7 @@ WPF-проект предназначен для Windows. Для восстан�
 - Миграция проверяется интеграционным тестом на SQLite in-memory через `Database.MigrateAsync()`.
 - Первая миграция создана вручную и проверена Windows CI.
 - Добавлены `AppDbContextModelSnapshot` и `AppDbContextFactory`; snapshot хранит отдельную копию конфигурации модели.
-- Локальный tool manifest закрепляет `dotnet-ef` версии 10.0.0. Команда проверки: `dotnet ef migrations has-pending-model-changes --project .\\src\\AIRealty.Infrastructure\\AIRealty.Infrastructure.csproj --startup-project .\\src\\AIRealty.Infrastructure\\AIRealty.Infrastructure.csproj`.
+- Локальный tool manifest закрепляет `dotnet-ef` версии 10.0.13. Команда проверки: `dotnet ef migrations has-pending-model-changes --project .\\src\\AIRealty.Infrastructure\\AIRealty.Infrastructure.csproj --startup-project .\\src\\AIRealty.Infrastructure\\AIRealty.Infrastructure.csproj`.
 - Windows CI проверяет отсутствие расхождений runtime-модели и snapshot как через integration test, так и через CLI.
 - Автоматическая ротация backup-файлов пока не реализована.
 
@@ -57,3 +57,10 @@ GitHub Actions workflow `.github/workflows/build.yml` выполняет restore
 - Run 47142291614: NuGet restore успешно завершился; Release build — 0 warnings / 0 errors; 3 Domain tests passed; Infrastructure — 5 passed / 3 failed.
 - Падения вызваны `PendingModelChangesWarning`: ручной `AppDbContextModelSnapshot` расходится с runtime model. Миграционные тесты остановлены EF Core до применения SQL.
 - В диагностическом run 47143432995 workflow временно запускает `dotnet ef migrations add SnapshotProbe` и выводит сгенерированную миграцию и diff snapshot. Результат ещё ожидается.
+
+## EF Core 10.0.13 snapshot alignment
+
+- Runtime EF Core, SQLite provider, Design package и `dotnet-ef` tool закреплены на 10.0.13.
+- Ручной snapshot был неполным; заменён EF-generated snapshot с полной relational metadata.
+- Диагностический `SnapshotProbe` не сохраняется как миграция: он выявил только расхождение snapshot с уже существующей схемой именования таблиц/индексов.
+- Проверка после замены: Windows CI run 47143939849 (restore/build/tests/CLI) ещё выполнялся на момент записи.
