@@ -87,6 +87,8 @@ public sealed class ListingCollectionService(
             var updated = 0;
             var unchanged = 0;
             var rejected = 0;
+            var warnings = batch.Warnings.ToList();
+            var normalizer = new ListingPayloadNormalizer();
 
             foreach (var record in batch.Records)
             {
@@ -114,6 +116,9 @@ public sealed class ListingCollectionService(
                     ? DateTimeOffset.UtcNow
                     : record.ObservedAtUtc.ToUniversalTime();
                 var hash = ComputeHash(record.RawJson, record.ExternalId, normalizedUrl);
+                var normalized = normalizer.Normalize(record.RawJson);
+                if (!normalized.IsValid)
+                    warnings.Add($"Listing '{record.ExternalId ?? normalizedUrl}' was stored as raw data only: {string.Join("; ", normalized.Errors)}");
 
                 if (existing is null)
                 {
@@ -132,6 +137,8 @@ public sealed class ListingCollectionService(
                         CreatedUtc = observedUtc,
                         UpdatedUtc = observedUtc
                     };
+                    if (normalized.Fields is not null)
+                        ApplyNormalizedFields(listing, normalized.Fields);
                     db.Listings.Add(listing);
                     await db.SaveChangesAsync(cancellationToken);
                     db.ListingSnapshots.Add(CreateSnapshot(listing, run.Id, observedUtc));
@@ -148,6 +155,8 @@ public sealed class ListingCollectionService(
                         existing.PublishedUtc = record.PublishedAtUtc ?? existing.PublishedUtc;
                         existing.SourceUpdatedUtc = record.SourceUpdatedAtUtc ?? existing.SourceUpdatedUtc;
                         existing.UpdatedUtc = observedUtc;
+                        if (normalized.Fields is not null)
+                            ApplyNormalizedFields(existing, normalized.Fields);
                         db.ListingSnapshots.Add(CreateSnapshot(existing, run.Id, observedUtc));
                         updated++;
                     }
@@ -164,7 +173,7 @@ public sealed class ListingCollectionService(
             run.ItemsUnchanged = unchanged;
             run.ItemsRejected = rejected;
             run.ContinuationCursor = batch.NextCursor;
-            run.Status = batch.Warnings.Count > 0 ? "CompletedWithWarnings" : "Completed";
+            run.Status = warnings.Count > 0 ? "CompletedWithWarnings" : "Completed";
             run.CompletedUtc = DateTimeOffset.UtcNow;
             source.Cursor = batch.NextCursor;
             source.LastSuccessUtc = run.CompletedUtc;
@@ -173,7 +182,7 @@ public sealed class ListingCollectionService(
 
             return new CollectionExecutionResult(
                 run.Id, run.Status, run.ItemsReceived, created, updated, unchanged, rejected,
-                batch.HasMore, batch.NextCursor, batch.Warnings);
+                batch.HasMore, batch.NextCursor, warnings);
         }
         catch (OperationCanceledException)
         {
@@ -193,6 +202,27 @@ public sealed class ListingCollectionService(
                 run.Id, run.Status, run.ItemsReceived, run.ItemsCreated, run.ItemsUpdated,
                 run.ItemsUnchanged, run.ItemsRejected, false, source.Cursor, Array.Empty<string>());
         }
+    }
+
+    private static void ApplyNormalizedFields(Listing listing, NormalizedListingFields fields)
+    {
+        listing.Title = fields.Title;
+        listing.Description = fields.Description;
+        listing.DealType = fields.DealType;
+        listing.PropertyType = fields.PropertyType;
+        listing.ListingStatus = fields.ListingStatus;
+        listing.PriceMinor = fields.PriceMinor;
+        listing.CurrencyCode = fields.CurrencyCode;
+        listing.PricePeriod = fields.PricePeriod;
+        listing.AreaHundredthsSqm = fields.AreaHundredthsSqm;
+        listing.Floor = fields.Floor;
+        listing.FloorsTotal = fields.FloorsTotal;
+        listing.AddressText = fields.AddressText;
+        listing.Region = fields.Region;
+        listing.City = fields.City;
+        listing.District = fields.District;
+        listing.LatitudeE6 = fields.LatitudeE6;
+        listing.LongitudeE6 = fields.LongitudeE6;
     }
 
     private static ListingSnapshot CreateSnapshot(Listing listing, long runId, DateTimeOffset observedUtc) =>
