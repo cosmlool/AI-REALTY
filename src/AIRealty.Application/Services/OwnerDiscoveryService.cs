@@ -96,7 +96,9 @@ public sealed class OwnerDiscoveryService(
                     ? $"id:{externalRecordId}"
                     : $"url:{evidenceUrl}";
                 var hasByIdentity = batch.TryGetValue(identityKey, out var tracked);
-                var hasByUrl = evidenceUrl is not null && batch.TryGetValue($"url:{evidenceUrl}", out var byUrl);
+                var byUrl = default((OwnerLead Lead, Contact Contact, ContactEvidence Evidence));
+                var hasByUrl = evidenceUrl is not null &&
+                    batch.TryGetValue($"url:{evidenceUrl}", out byUrl);
                 if (hasByIdentity && hasByUrl && !ReferenceEquals(tracked.Evidence, byUrl.Evidence))
                 {
                     rejected++;
