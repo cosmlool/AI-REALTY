@@ -57,6 +57,7 @@ public sealed class OwnerDiscoveryService(
         source.LastAttemptUtc = run.StartedUtc;
         await db.SaveChangesAsync(cancellationToken);
 
+        IAppDbTransaction? transaction = null;
         try
         {
             if (!source.IsEnabled)
@@ -68,6 +69,9 @@ public sealed class OwnerDiscoveryService(
                 new OwnerDiscoveryRequest(source.Id, source.ConfigurationJson, null,
                     Clean(searchText), Clean(propertyAddress), 100),
                 cancellationToken);
+
+            // Persist the owner/contact/evidence graph and successful run summary atomically.
+            transaction = await db.BeginTransactionAsync(cancellationToken);
 
             var created = 0;
             var updated = 0;
@@ -281,12 +285,25 @@ public sealed class OwnerDiscoveryService(
             source.LastSuccessUtc = run.CompletedUtc;
             source.UpdatedUtc = run.CompletedUtc.Value;
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            await transaction.DisposeAsync();
+            transaction = null;
 
             return new DiscoveryExecutionResult(run.Id, run.Status, records.Count, created,
                 updated, unchanged, rejected, warnings);
         }
         catch (OperationCanceledException)
         {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                await transaction.DisposeAsync();
+                transaction = null;
+            }
+
+            // Rollback does not reset EF's in-memory states. Clear them before recording the run outcome.
+            db.ClearChangeTracker();
+            run = await db.CollectionRuns.SingleAsync(x => x.Id == run.Id, CancellationToken.None);
             run.Status = "Cancelled";
             run.CompletedUtc = DateTimeOffset.UtcNow;
             run.ErrorSummary = "Owner discovery was cancelled.";
@@ -295,6 +312,15 @@ public sealed class OwnerDiscoveryService(
         }
         catch (Exception exception)
         {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                await transaction.DisposeAsync();
+                transaction = null;
+            }
+
+            db.ClearChangeTracker();
+            run = await db.CollectionRuns.SingleAsync(x => x.Id == run.Id, CancellationToken.None);
             run.Status = "Failed";
             run.CompletedUtc = DateTimeOffset.UtcNow;
             run.ErrorSummary = exception.Message.Length <= 1000 ? exception.Message : exception.Message[..1000];
