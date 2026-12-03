@@ -82,6 +82,69 @@ public sealed class MigrationTests
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 
+
+    [Fact]
+    public async Task ContactEvidence_EnforcesUniqueExternalIdPerSource()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.MigrateAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        var source = new Source
+        {
+            Code = "evidence-unique-test",
+            DisplayName = "Evidence unique test",
+            AdapterKind = "Manual",
+            SourceCategory = "Other",
+            CreatedUtc = now,
+            UpdatedUtc = now
+        };
+        var firstContact = new Contact
+        {
+            DisplayName = "First",
+            ContactType = "Person",
+            CreatedUtc = now,
+            UpdatedUtc = now
+        };
+        var secondContact = new Contact
+        {
+            DisplayName = "Second",
+            ContactType = "Person",
+            CreatedUtc = now,
+            UpdatedUtc = now
+        };
+        db.AddRange(source, firstContact, secondContact);
+        await db.SaveChangesAsync();
+
+        var firstLead = new OwnerLead { ContactId = firstContact.Id, CreatedUtc = now, UpdatedUtc = now };
+        var secondLead = new OwnerLead { ContactId = secondContact.Id, CreatedUtc = now, UpdatedUtc = now };
+        db.OwnerLeads.AddRange(firstLead, secondLead);
+        await db.SaveChangesAsync();
+
+        db.ContactEvidence.AddRange(
+            new ContactEvidence
+            {
+                SourceId = source.Id,
+                OwnerLeadId = firstLead.Id,
+                ExternalRecordId = "same-source-id",
+                EvidenceType = "PublicSource",
+                CapturedUtc = now
+            },
+            new ContactEvidence
+            {
+                SourceId = source.Id,
+                OwnerLeadId = secondLead.Id,
+                ExternalRecordId = "same-source-id",
+                EvidenceType = "PublicSource",
+                CapturedUtc = now
+            });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
     private static async Task<HashSet<string>> ReadTableNamesAsync(SqliteConnection connection)
     {
         await using var command = connection.CreateCommand();
