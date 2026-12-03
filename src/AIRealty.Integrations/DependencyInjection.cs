@@ -12,6 +12,7 @@ public static class DependencyInjection
         // should be registered once as its concrete type and exposed as a descriptor.
         services.AddSingleton<ISourceAdapterCatalog, SourceAdapterCatalog>();
         services.AddScoped<IListingCollectionService, ListingCollectionService>();
+        services.AddScoped<IPropertyDiscoveryService, PropertyDiscoveryService>();
         return services;
     }
 }
