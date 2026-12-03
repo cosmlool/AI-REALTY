@@ -38,7 +38,7 @@ AI-REALTY — персональное Windows-приложение для по�
 - Создан EF Core AppDbContext для восьми базовых сущностей с ключевыми SQLite constraints и индексами.
 - Создан начальный WPF-интерфейс с навигационными разделами и Generic Host; подключение реальных экранов и функций ещё не выполнено.
 - Добавлены тесты доменных значений по умолчанию и SQLite constraint test, а также GitHub Actions workflow для Windows build/test.
-- Первый Windows CI restore выявил NU1903 для SQLitePCLRaw.lib.e_sqlite3 2.1.11 (CVE-2025-6965); зависимость переопределена на SQLitePCLRaw.bundle_e_sqlite3 3.0.5. Повторный CI на исправленном commit ожидается; успешная сборка и тесты пока не подтверждены.
+- Первый Windows CI restore выявил NU1903 для SQLitePCLRaw.lib.e_sqlite3 2.1.11 (CVE-2025-6965); зависимость переопределена на SQLitePCLRaw.bundle_e_sqlite3 3.0.5. После успешного restore CI выявил CS0118 в WPF startup из-за конфликта имени Application; исправлено alias WpfApplication. Новый CI запущен/ожидается на commit 6a13f03a98385798ff9975490a90afdaed2be9a9. Успешная сборка и тесты пока не подтверждены.
 - Миграции, остальные таблицы, реальные интеграции, полноценная навигация и установщик ещё не созданы.
 
 ## Принятый технологический стек MVP
