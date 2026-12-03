@@ -27,8 +27,9 @@ public sealed class SourceExecutionLeaseTests
             }
 
             var manager = new SqliteSourceExecutionLeaseManager(new TestFactory(options));
-            await using (await manager.AcquireAsync(1, CancellationToken.None))
+            await using (var firstOwner = await manager.AcquireAsync(1, CancellationToken.None))
             {
+                Assert.False(firstOwner.LostToken.IsCancellationRequested);
                 await Assert.ThrowsAsync<InvalidOperationException>(
                     () => manager.AcquireAsync(1, CancellationToken.None));
             }
