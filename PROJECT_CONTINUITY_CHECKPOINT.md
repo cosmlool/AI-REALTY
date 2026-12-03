@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-03
-Версия документа: 0.6
-Статус: создан начальный .NET solution, доменные сущности двух контуров, контракты адаптеров, базовый SQLite DbContext и WPF-каркас; Windows Release build и все 4 теста успешно прошли CI
+Версия документа: 0.7
+Статус: полная MVP-модель SQLite из 15 сущностей, начальная EF Core migration, резервное копирование перед миграцией и автоматическое применение при запуске; Windows Release build и все 10 тестов успешно прошли CI
 
 ## Назначение
 
@@ -34,12 +34,14 @@ AI-REALTY — персональное Windows-приложение для по�
 - По запросу пользователя принято направление прямого поиска объектов и потенциальных собственников; обновлены модель данных, ADR-002, архитектура и журнал (Запись 004).
 - Добавлены проектные сущности PropertyLead, OwnerLead, PropertyContact, ContactEvidence и контракты прямого обнаружения.
 - Созданы solution и начальные проекты Domain, Application, Infrastructure, Integrations, Desktop, Domain.Tests и Infrastructure.Tests.
-- Реализованы базовые сущности Source, Listing, Property, PropertyLead, Contact, OwnerLead, PropertyContact, ContactEvidence и контракты трёх видов адаптеров.
-- Создан EF Core AppDbContext для восьми базовых сущностей с ключевыми SQLite constraints и индексами.
-- Создан начальный WPF-интерфейс с навигационными разделами и Generic Host; подключение реальных экранов и функций ещё не выполнено.
-- Добавлены тесты доменных значений по умолчанию и SQLite constraint test, а также GitHub Actions workflow для Windows build/test.
-- Первый Windows CI restore выявил NU1903 для SQLitePCLRaw.lib.e_sqlite3 2.1.11 (CVE-2025-6965); зависимость переопределена на SQLitePCLRaw.bundle_e_sqlite3 3.0.5. Windows CI run 47138716831 для commit 6a13f03a98385798ff9975490a90afdaed2be9a9 завершился успешно: restore, Release build (0 warnings / 0 errors), 4 теста пройдены (3 Domain + 1 SQLite Infrastructure). Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47138716831. Исправление конфликта WPF Application и безопасная замена SQLite bundle проверены CI.
-- Миграции, остальные таблицы, реальные интеграции, полноценная навигация и установщик ещё не созданы.
+- Реализованы все 15 сущностей из docs/DATA_MODEL_MVP.md: Source, Listing, Property, PropertyLead, OwnerLead, PropertyContact, ContactEvidence, Contact, ListingSnapshot, DealRequest, DealRequestLocation, ContactListing, AIAnalysis, CollectionRun и PropertyMatchCandidate.
+- Расширен AppDbContext: связи, индексы, частичные уникальные индексы и SQLite CHECK constraints для цен, площадей, координат, confidence scores, диапазонов заявок, счётчиков сбора, evidence target и порядка пары дублей.
+- Добавлена начальная миграция `20261203170000_InitialCreate`; миграция вручную описана SQL и проверена реальным вызовом `Database.MigrateAsync()` в SQLite in-memory тесте.
+- Добавлен DatabaseMigrationHostedService: перед применением ожидающих миграций существующая файловая БД резервируется в подпапку `backups`, затем вызывается EF Core MigrateAsync. Сервис подключён к Generic Host и запускается до показа главного окна.
+- Добавлены тесты полной схемы и ограничений SQLite. Windows CI run 47140117539 для commit c2cc2d20b3d6f2208cc3c3b4e096b1e4527b88c3 завершился успешно: restore; Release build — 0 warnings / 0 errors; 10 тестов пройдены (3 Domain + 7 Infrastructure). Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47140117539.
+- Начальный WPF-интерфейс по-прежнему является каркасом с навигационными заглушками; реальный runtime запуск на Windows ещё не проверен.
+- Модельный snapshot EF Core и design-time factory для последующего создания миграций через `dotnet ef` пока не добавлены; текущая начальная миграция вручную создана и проверена тестом.
+- Реальные источники, карта, AI-провайдер, полноценная навигация и установщик ещё не созданы.
 
 ## Принятый технологический стек MVP
 
@@ -103,7 +105,7 @@ AI-REALTY — персональное Windows-приложение для по�
 
 ## Нерешённые вопросы
 
-- Схема SQLite, миграции, резервное копирование.
+- EF Core model snapshot и design-time factory для штатного создания следующих миграций; политика ротации резервных копий.
 - Точный контракт адаптера и правила дедупликации.
 - Первый источник объявлений.
 - Провайдер карты, геокодирование и условия использования.
@@ -114,4 +116,4 @@ AI-REALTY — персональное Windows-приложение для по�
 
 ## Следующий этап
 
-Расширить EF Core до остальных таблиц docs/DATA_MODEL_MVP.md, добавить первую миграцию и безопасное обновление локальной SQLite БД, покрыть ограничения/связи тестами. Затем проверить запуск WPF на Windows и перейти к исследованию/подключению первых разрешённых источников для обоих контуров поиска. AI/map providers и защищённое хранение секретов остаются отдельными решениями.
+Следующий этап: добавить EF Core model snapshot и design-time factory для дальнейших миграций; проверить фактический запуск WPF на Windows 10/11. Затем начать оценку первых разрешённых источников для обоих контуров поиска. AI/map providers, защищённое хранение секретов и installer/update остаются отдельными решениями.
