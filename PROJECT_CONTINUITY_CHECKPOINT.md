@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-03
-Версия документа: 1.8
-Статус: listing ingestion, canonical normalization и PropertyDiscoveryService подтверждены Windows CI; добавлен OwnerDiscoveryService с тестами, Windows CI нового этапа ожидается
+Версия документа: 1.9
+Статус: listing ingestion, canonical normalization, PropertyDiscoveryService и базовый OwnerDiscoveryService подтверждены Windows CI; расширение ContactEvidence.ExternalRecordId и миграция реализованы, финальный Windows CI ожидается
 
 ## Назначение
 
@@ -50,8 +50,10 @@ AI-REALTY — персональное Windows-приложение для по�
 - Добавлены NormalizedListingFields, ListingNormalizationResult и ListingPayloadNormalizer. Сервис применяет canonical поля к Listing; невалидный JSON/значения не теряют исходную запись, она сохраняется raw-only с предупреждением. Единицы цены/площади/координат заданы явно и не угадываются. Добавлены тесты нормализатора, сохранения нормализованных полей и ошибки адаптера. Windows CI run 47155581257 для commit d09ebc669d83b124e4359391453d36e3d1f6eeb3 завершился success: Restore, Release Build, Test и EF snapshot check.
 - Windows CI runs 47157879352, 47157947442 и 47157959405 для тестов устойчивости ingestion, журнала и checkpoint завершились success.
 - Добавлен PropertyDiscoveryService: запускает IPropertyDiscoveryAdapter по Source.Code, создаёт CollectionRun, сохраняет PropertyLead с raw JSON/provenance, обновляет повторы по external ID или URL, проверяет площадь/координаты; не продвигает lead в Property. Добавлены SQLite-тесты и DI-регистрация. Windows CI runs 47159286599, 47159304339, 47159346033, 47159417887 и 47159426191 завершились success.
-- Добавлен OwnerDiscoveryService: запускает IOwnerDiscoveryAdapter, сохраняет Contact → OwnerLead → ContactEvidence, сохраняет заявленную роль без подтверждения, выставляет Unverified/Unchecked, повторно использует записи по SourceId + нормализованному HTTP(S) EvidenceUrl. Не объединяет контакты по имени/телефону/email; отклоняет записи без валидного EvidenceUrl, DisplayName или EvidenceTitle. Добавлены SQLite-тесты и DI-регистрация. Код: 650f6bab, 2551ccc9; тесты: 4bb138a2; DI: 183fc4e3; архитектура: fed3606a; журнал: 193824ab. Windows CI нового этапа ожидается.
-- Ограничения OwnerDiscovery: ContactEvidence пока не имеет ExternalRecordId, поэтому записи только с внешним ID без URL не поддерживаются; discovery contract пока без пагинации и ограничен 100 результатами; OwnerLead пока не привязывается к PropertyLead по одному адресу; блокировка только внутрипроцессная.
+- Добавлен OwnerDiscoveryService: запускает IOwnerDiscoveryAdapter, сохраняет Contact → OwnerLead → ContactEvidence, сохраняет заявленную роль без подтверждения, выставляет Unverified/Unchecked. Базовый сервис, тесты, DI и архитектура подтверждены Windows CI run 47170147333 (success).
+- В ContactEvidence добавлен nullable ExternalRecordId и уникальный частичный индекс (SourceId, ExternalRecordId); создана миграция 20261203200000_AddContactEvidenceExternalRecordId. Миграция также удаляет избыточный одиночный индекс SourceId, так как составной индекс покрывает его префикс. Snapshot и migration BuildTargetModel исправлены по EF-generated diff. OwnerDiscoveryService поддерживает записи только с ExternalRecordId, без URL; fallback — нормализованный HTTP(S) URL. При конфликте ID/URL запись отклоняется. Добавлены тесты external-ID-only повторного получения и уникальности идентификатора. Журнал: запись 023.
+- Финальный Windows CI для новой миграции и обновлённого сервиса ожидается; промежуточные CI выявили и помогли исправить nullable/compiler ошибки и несоответствие EF snapshot. Не считать этап подтверждённым до success.
+- Ограничения OwnerDiscovery: транзакция на всю цепочку Contact → OwnerLead → ContactEvidence ещё не добавлена; discovery contract без пагинации и ограничен 100 результатами; OwnerLead пока не привязывается к PropertyLead по одному адресу; блокировка только внутрипроцессная.
 
 ## Принятый технологический стек MVP
 
@@ -126,9 +128,9 @@ AI-REALTY — персональное Windows-приложение для по�
 
 ## Следующий этап
 
-1. Получить итог Windows CI для OwnerDiscoveryService и исправить возможные ошибки.
-2. Добавить ExternalRecordId в ContactEvidence с EF migration, model snapshot и уникальным индексом по SourceId + ExternalRecordId; покрыть повторные записи без URL.
-3. Обернуть owner discovery в транзакцию и добавить межпроцессную SQLite lease; затем усилить атомарность/cursor для listing ingestion.
-4. Расширить discovery contracts поддержкой continuation cursor/next cursor и тестами pagination.
+1. Получить итог Windows CI для миграции ExternalRecordId, OwnerDiscoveryService и EF model snapshot; исправить возможные ошибки.
+2. Добавить общую транзакцию для записи Contact → OwnerLead → ContactEvidence и тест rollback при искусственной ошибке.
+3. Реализовать SQLite lease для блокировки параллельных процессов.
+4. Расширить discovery contracts continuation cursor/next cursor и реализовать безопасную пагинацию с commit/rollback cursor.
 5. Продолжить проверку официального набора data.mos.ru: подтвердить актуальный dataset ID, дату обновления, лицензию, API/экспорт, поля и квоты. Не использовать исторические ID 523/1022 без официального подтверждения.
 6. После подтверждения условий выбрать первый разрешённый реальный источник и реализовать адаптер. Scheduler с пятиминутным целевым интервалом добавлять только после проверки лимитов источника.
