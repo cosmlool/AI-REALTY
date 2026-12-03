@@ -1,7 +1,7 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-03
-Версия документа: 0.5
+Версия документа: 0.6
 Статус: создан начальный .NET solution, доменные сущности двух контуров, контракты адаптеров, базовый SQLite DbContext и WPF-каркас; сборка и тесты ещё не подтверждены
 
 ## Назначение
@@ -38,7 +38,7 @@ AI-REALTY — персональное Windows-приложение для по�
 - Создан EF Core AppDbContext для восьми базовых сущностей с ключевыми SQLite constraints и индексами.
 - Создан начальный WPF-интерфейс с навигационными разделами и Generic Host; подключение реальных экранов и функций ещё не выполнено.
 - Добавлены тесты доменных значений по умолчанию и SQLite constraint test, а также GitHub Actions workflow для Windows build/test.
-- Первый Windows CI restore выявил NU1903 для SQLitePCLRaw.lib.e_sqlite3 2.1.11 (CVE-2025-6965); зависимость переопределена на SQLitePCLRaw.bundle_e_sqlite3 3.0.5. После успешного restore CI выявил CS0118 в WPF startup из-за конфликта имени Application; исправлено alias WpfApplication. Новый CI запущен/ожидается на commit 6a13f03a98385798ff9975490a90afdaed2be9a9. Успешная сборка и тесты пока не подтверждены.
+- Первый Windows CI restore выявил NU1903 для SQLitePCLRaw.lib.e_sqlite3 2.1.11 (CVE-2025-6965); зависимость переопределена на SQLitePCLRaw.bundle_e_sqlite3 3.0.5. Windows CI run 47138716831 для commit 6a13f03a98385798ff9975490a90afdaed2be9a9 завершился успешно: restore, Release build (0 warnings / 0 errors), 4 теста пройдены (3 Domain + 1 SQLite Infrastructure). Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47138716831. Исправление конфликта WPF Application и безопасная замена SQLite bundle проверены CI.
 - Миграции, остальные таблицы, реальные интеграции, полноценная навигация и установщик ещё не созданы.
 
 ## Принятый технологический стек MVP
