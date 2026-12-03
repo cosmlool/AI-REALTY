@@ -44,3 +44,9 @@ GitHub Actions workflow `.github/workflows/build.yml` выполняет restore
 - Полноценные WPF страницы, ViewModels и сценарии навигации пока не реализованы.
 - Реальные источники объявлений, объектов и контактов не подключены.
 - Scheduler/orchestration сбора, AI provider, map provider и secure secrets storage пока не реализованы.
+
+## Проверка после добавления EF snapshot
+
+- Run 47141269694 для commit `86f181a1c125f6746726aa3d43b39c1815b12c44` остановился на Restore: NuGet Audit выдал NU1902/NU1903 для транзитивных `System.Security.Cryptography.Pkcs 9.0.0` и `System.Security.Cryptography.Xml 9.0.0`. Build, Test и snapshot CLI были пропущены.
+- Добавлены прямые зависимости на исправленные .NET 10 версии: Pkcs 10.0.13 и Xml 10.0.10.
+- Повторный run 47142021064 для commit `1d02c6f7c3cd7836046a2cdb05297e032bb3fbc9` запущен; итог пока ожидается.
