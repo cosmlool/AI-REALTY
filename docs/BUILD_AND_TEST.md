@@ -72,3 +72,8 @@ GitHub Actions workflow `.github/workflows/build.yml` выполняет restore
 - Добавлен `DatabaseStartupTests`, проверяющий старт Generic Host и автоматическое применение миграций на временной файловой SQLite БД.
 - Первый run 47144361082 выявил блокировку файла при cleanup теста; тест исправлен явным освобождением Host и отключением SQLite pooling.
 - Повторная проверка: run 47144651868 завершилась успешно. Release build — 0 warnings / 0 errors; 3 Domain + 9 Infrastructure tests passed; EF CLI подтвердил отсутствие pending model changes.
+## Источники данных
+
+- Каталог источников и условий доступа: `docs/SOURCE_CATALOG_MOSCOW.md`.
+- Стратегия подключения: `docs/adr/ADR-003-SOURCE-ACCESS.md`.
+- Ни один внешний адаптер пока не подключён. Первый кандидат — набор data.mos.ru о нежилых помещениях городской собственности; до реализации требуется подтвердить актуальный паспорт, лицензию, API/экспорт и квоты.
