@@ -272,3 +272,41 @@ AI-REALTY имеет два равноправных контура поиска
 
 ### Следующий шаг
 Добавить EF Core model snapshot и design-time factory; затем проверить запуск WPF на Windows. После этого перейти к исследованию и отбору первых законно доступных источников для обоих контуров поиска.
+
+
+## 2026-12-03 — Запись 007: EF Core snapshot и design-time factory
+
+### Проверка перед работой
+- Прочитаны актуальные контрольная точка, журнал, архитектура, DATA_MODEL_MVP, ADR-001 и ADR-002.
+- Проверен main HEAD: 500802590aa20b9839d7a0b4a4f1ef141d1e8f1d; после чтения добавленные файлы и коммиты этого этапа проверялись повторно.
+- Сверены фактический AppDbContext, начальная миграция, пакетные версии, тесты и hosted service.
+- В среде выполнения отсутствует .NET SDK, поэтому локально сгенерировать snapshot командой dotnet ef и запустить WPF невозможно. Проверка должна выполняться Windows CI.
+
+### Выполнено
+1. Добавлен AppDbContextModelSnapshot для полной текущей модели. Snapshot содержит отдельную зафиксированную копию конфигурации 15 сущностей, связей, индексов и CHECK constraints; он не вызывает конфигурацию runtime DbContext, поэтому последующие изменения модели не переписывают snapshot автоматически.
+2. Добавлен AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>. Factory использует тот же локальный путь SQLite в LocalApplicationData и задаёт migrations assembly.
+3. Подключён Microsoft.EntityFrameworkCore.Design 10.0.0 как PrivateAssets=all; версия добавлена в central package management.
+4. Добавлен локальный tool manifest .config/dotnet-tools.json с закреплённым dotnet-ef 10.0.0.
+5. В MigrationTests добавлена проверка Database.HasPendingModelChanges(), чтобы выявлять расхождение runtime-модели и snapshot.
+6. Windows CI расширен: восстанавливает локальные dotnet tools и запускает dotnet ef migrations has-pending-model-changes после сборки и тестов.
+
+### Принятые технические решения
+- Snapshot — отдельная копия конфигурации модели, а не вызов AppDbContext.OnModelCreating; это сохраняет смысл snapshot как состояния модели на момент миграции.
+- Для следующих миграций используется локально закреплённый dotnet-ef 10.0.0.
+- Design-time factory не открывает БД при создании контекста; миграционные команды используют путь production SQLite по умолчанию.
+- CI должен проверять и тесты, и отсутствие pending model changes до добавления следующей миграции.
+
+### Проверка
+- После внесения изменений запущен новый Windows workflow; итоговый статус, предупреждения и число тестов будут внесены после получения результата.
+- Локальная сборка в текущей среде невозможна: .NET SDK не установлен.
+- WPF runtime smoke test не выполнен; CI-компиляция не доказывает запуск UI на реальном desktop.
+
+### Не сделано
+- Не выполнен реальный запуск WPF на Windows 10/11.
+- Не реализована ротация backup-файлов.
+- Не подключены реальные источники объявлений, объектов и контактов.
+- Не выбраны AI provider, map provider и secure secrets storage.
+- Не реализованы scheduler/orchestration и полноценные WPF страницы.
+
+### Следующий шаг
+Получить и проверить результат Windows CI с проверкой model snapshot. Затем провести WPF runtime smoke test на Windows и начать оценку первых разрешённых источников для двух контуров поиска.
