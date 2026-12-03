@@ -6,6 +6,7 @@
 
 ```powershell
 dotnet --info
+dotnet tool restore
 dotnet restore .\AI-REALTY.sln
 dotnet build .\AI-REALTY.sln --configuration Release
 dotnet test .\AI-REALTY.sln --configuration Release
@@ -21,14 +22,17 @@ WPF-проект предназначен для Windows. Для восстан�
 - При запуске Generic Host сервис `DatabaseMigrationHostedService` проверяет ожидающие миграции и применяет их до показа главного окна.
 - Если существует непустая файловая БД и есть ожидающие миграции, перед обновлением создаётся backup в `%LOCALAPPDATA%\AI-REALTY\backups`.
 - Миграция проверяется интеграционным тестом на SQLite in-memory через `Database.MigrateAsync()`.
-- Первая миграция создана вручную и проверена Windows CI. EF Core model snapshot и design-time factory ещё нужно добавить перед созданием следующей миграции.
+- Первая миграция создана вручную и проверена Windows CI.
+- Добавлены `AppDbContextModelSnapshot` и `AppDbContextFactory`; snapshot хранит отдельную копию конфигурации модели.
+- Локальный tool manifest закрепляет `dotnet-ef` версии 10.0.0. Команда проверки: `dotnet ef migrations has-pending-model-changes --project .\\src\\AIRealty.Infrastructure\\AIRealty.Infrastructure.csproj --startup-project .\\src\\AIRealty.Infrastructure\\AIRealty.Infrastructure.csproj`.
+- Windows CI проверяет отсутствие расхождений runtime-модели и snapshot как через integration test, так и через CLI.
 - Автоматическая ротация backup-файлов пока не реализована.
 
 ## Автоматическая проверка
 
 GitHub Actions workflow `.github/workflows/build.yml` выполняет restore, Release build и тесты на Windows runner после push в main и при pull request в main.
 
-Последняя проверенная сборка:
+Последняя проверенная сборка до добавления snapshot (новый workflow ожидается):
 - Commit: `c2cc2d20b3d6f2208cc3c3b4e096b1e4527b88c3`.
 - Workflow run: [47140117539](https://github.com/cosmlool/AI-REALTY/actions/runs/47140117539).
 - Release build: 0 warnings, 0 errors.
