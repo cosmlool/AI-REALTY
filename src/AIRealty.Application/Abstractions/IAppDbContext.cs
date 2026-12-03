@@ -13,5 +13,12 @@ public interface IAppDbContext
     DbSet<OwnerLead> OwnerLeads { get; }
     DbSet<PropertyContact> PropertyContacts { get; }
     DbSet<ContactEvidence> ContactEvidence { get; }
+    DbSet<ListingSnapshot> ListingSnapshots { get; }
+    DbSet<DealRequest> DealRequests { get; }
+    DbSet<DealRequestLocation> DealRequestLocations { get; }
+    DbSet<ContactListing> ContactListings { get; }
+    DbSet<AIAnalysis> AIAnalyses { get; }
+    DbSet<CollectionRun> CollectionRuns { get; }
+    DbSet<PropertyMatchCandidate> PropertyMatchCandidates { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
