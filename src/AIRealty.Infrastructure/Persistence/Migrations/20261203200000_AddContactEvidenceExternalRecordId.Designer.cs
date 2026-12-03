@@ -10,6 +10,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AIRealty.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
+    [DbContext(typeof(AppDbContext))]
+    [Migration("20261203200000_AddContactEvidenceExternalRecordId")]
     public sealed partial class AddContactEvidenceExternalRecordId
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
