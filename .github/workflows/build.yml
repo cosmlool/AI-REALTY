@@ -21,6 +21,12 @@ jobs:
         run: dotnet restore AI-REALTY.sln
       - name: Build
         run: dotnet build AI-REALTY.sln --configuration Release --no-restore
+      - name: Diagnose EF model snapshot
+        shell: pwsh
+        run: |
+          dotnet ef migrations add SnapshotProbe --project src/AIRealty.Infrastructure/AIRealty.Infrastructure.csproj --startup-project src/AIRealty.Infrastructure/AIRealty.Infrastructure.csproj
+          git diff --unified=3 -- src/AIRealty.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs
+          Get-ChildItem src/AIRealty.Infrastructure/Persistence/Migrations/*SnapshotProbe* | ForEach-Object { Write-Output "=== $($_.Name) ==="; Get-Content $_.FullName }
       - name: Test
         run: dotnet test AI-REALTY.sln --configuration Release --no-build
       - name: Verify EF Core model snapshot
