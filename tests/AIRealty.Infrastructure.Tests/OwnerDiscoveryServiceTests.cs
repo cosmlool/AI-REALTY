@@ -5,6 +5,7 @@ using AIRealty.Domain.Entities;
 using AIRealty.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
 
 namespace AIRealty.Infrastructure.Tests;
@@ -129,6 +130,35 @@ public sealed class OwnerDiscoveryServiceTests
         Assert.Equal(2, await db.ContactEvidence.CountAsync());
     }
 
+
+    [Fact]
+    public async Task RollsBackContactAndOwnerLeadWhenEvidenceSaveFails()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var interceptor = new FailOnSaveChangesInterceptor();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .AddInterceptors(interceptor)
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = await AddSourceAsync(db);
+        interceptor.Arm(failOnSaveNumber: 4);
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([new FakeOwnerAdapter()]));
+
+        var result = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
+
+        Assert.Equal("Failed", result.Status);
+        Assert.Equal(0, await db.Contacts.CountAsync());
+        Assert.Equal(0, await db.OwnerLeads.CountAsync());
+        Assert.Equal(0, await db.ContactEvidence.CountAsync());
+        var run = await db.CollectionRuns.SingleAsync();
+        Assert.Equal("Failed", run.Status);
+        Assert.Contains("Injected failure", run.ErrorSummary);
+        Assert.Null((await db.Sources.SingleAsync()).LastSuccessUtc);
+    }
+
     private static async Task<Source> AddSourceAsync(AppDbContext db)
     {
         var source = new Source
@@ -143,6 +173,34 @@ public sealed class OwnerDiscoveryServiceTests
         db.Sources.Add(source);
         await db.SaveChangesAsync();
         return source;
+    }
+
+
+    private sealed class FailOnSaveChangesInterceptor : SaveChangesInterceptor
+    {
+        private int _saveCount;
+        private int? _failOnSaveNumber;
+
+        public void Arm(int failOnSaveNumber)
+        {
+            _saveCount = 0;
+            _failOnSaveNumber = failOnSaveNumber;
+        }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var current = Interlocked.Increment(ref _saveCount);
+            if (_failOnSaveNumber == current)
+            {
+                _failOnSaveNumber = null;
+                throw new InvalidOperationException("Injected failure during evidence persistence.");
+            }
+
+            return ValueTask.FromResult(result);
+        }
     }
 
     private sealed class FakeOwnerAdapter : IOwnerDiscoveryAdapter
