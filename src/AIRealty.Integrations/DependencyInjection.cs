@@ -11,6 +11,7 @@ public static class DependencyInjection
         // Concrete adapters are registered here as they are implemented. Each adapter
         // should be registered once as its concrete type and exposed as a descriptor.
         services.AddSingleton<ISourceAdapterCatalog, SourceAdapterCatalog>();
+        services.AddScoped<IListingCollectionService, ListingCollectionService>();
         return services;
     }
 }
