@@ -376,3 +376,25 @@ AI-REALTY имеет два равноправных контура поиска
 
 ### Следующий шаг
 Получить вывод SnapshotProbe из run 47143432995. Исправить snapshot и проверить Release build, все тесты и `dotnet ef migrations has-pending-model-changes`. После зелёного CI удалить временную диагностическую команду из workflow и зафиксировать окончательное состояние в checkpoint.
+
+## 2026-12-03 — Запись 010: замена ручного EF snapshot на сгенерированную модель
+
+### Результаты диагностики
+- Windows CI run 47143432995 успешно выполнил restore и Release build; временный шаг `SnapshotProbe` сгенерировал точную разницу между ручным snapshot и runtime model.
+- Ручной snapshot содержал только упрощённые конфигурации сущностей, не полную relational metadata EF Core. В результате EF видел таблицы по именам CLR-классов (например, `AIAnalysis`) вместо фактических имён таблиц из DbSet/миграции (например, `AIAnalyses`), а также несовпадения имён индексов и column metadata.
+- Сгенерированная диагностическая миграция предлагала массовые RenameTable/RenameIndex и перестройку колонок. Она была только диагностикой в runner и НЕ добавлена в репозиторий: исходная SQL migration уже создаёт целевые pluralized tables, поэтому менять физическую схему сейчас не требуется.
+
+### Выполнено
+1. Получен diff из CI log и восстановлен полный EF-generated `AppDbContextModelSnapshot` (1141 строка) для EF Core 10.0.13.
+2. Обновлён файл `src/AIRealty.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs`.
+3. Удалён временный диагностический шаг `SnapshotProbe` из `.github/workflows/build.yml`; постоянные проверки тестом и CLI оставлены.
+4. Commit snapshot: `9a0921ae5ca7fd425fc79c049f57bbd895388145`.
+5. Commit удаления diagnostic step: `d92b802c73346ac915667b3768fddcc84d7a0d49`.
+6. Обычный Windows CI run для состояния без диагностического шага: 47143939849 — https://github.com/cosmlool/AI-REALTY/actions/runs/47143939849.
+
+### Текущий статус
+- На момент записи run 47143939849 выполнял Restore; Build/Test/CLI ещё не подтверждены.
+- Snapshot сгенерирован самим EF Core, но его соответствие runtime model считается подтверждённым только после зелёных теста и CLI в CI.
+
+### Следующий шаг
+Дождаться run 47143939849. При успехе зафиксировать проверенные результаты и перейти к WPF runtime smoke test. При ошибке — исправить её адресно, не подавляя EF warnings.
