@@ -11,6 +11,8 @@ public sealed class Source
     public int PollIntervalSeconds { get; set; } = 300;
     public string? ConfigurationJson { get; set; }
     public string? Cursor { get; set; }
+    public DateTimeOffset? LastAttemptUtc { get; set; }
+    public DateTimeOffset? LastSuccessUtc { get; set; }
     public DateTimeOffset CreatedUtc { get; set; }
     public DateTimeOffset UpdatedUtc { get; set; }
 }
