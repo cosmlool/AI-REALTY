@@ -398,3 +398,23 @@ AI-REALTY имеет два равноправных контура поиска
 
 ### Следующий шаг
 Дождаться run 47143939849. При успехе зафиксировать проверенные результаты и перейти к WPF runtime smoke test. При ошибке — исправить её адресно, не подавляя EF warnings.
+## 2026-12-03 — Запись 010: замена ручного EF snapshot на сгенерированную модель
+
+- CI run 47143432995 показал, что ручной snapshot не содержал полной relational metadata EF Core: имена таблиц и индексов расходились с реальной моделью, поэтому EF предлагал массовые RenameTable/RenameIndex и перестройку колонок.
+- По диагностическому diff восстановлен полный EF-generated `AppDbContextModelSnapshot` (1141 строка) для EF Core 10.0.13. Диагностическая миграция SnapshotProbe не добавлялась в репозиторий: исходная SQL migration уже создаёт нужные pluralized tables.
+- Удалён временный диагностический step из workflow. Постоянные тест и CLI-проверка snapshot сохранены.
+- Windows CI run 47143939849 для commit `d92b802c73346ac915667b3768fddcc84d7a0d49` прошёл: Release build 0 warnings / 0 errors; 3 Domain + 8 Infrastructure tests passed; EF CLI: `No changes have been made to the model since the last migration`.
+
+## 2026-12-03 — Запись 011: проверка старта Generic Host и SQLite migration
+
+### Выполнено
+- Добавлен `tests/AIRealty.Infrastructure.Tests/DatabaseStartupTests.cs`.
+- Тест запускает Generic Host с реальным `DatabaseMigrationHostedService` на временной файловой SQLite БД, затем проверяет, что БД создана, ожидающих миграций нет и запрос к таблице Sources выполняется.
+- Commit теста: `95d937441a410c994c8331b0cc8a4b4effe61e85`.
+
+### Проверка
+- Windows CI run 47144361082: https://github.com/cosmlool/AI-REALTY/actions/runs/47144361082.
+- На момент записи workflow выполнялся; результат нового startup smoke test ожидается.
+
+### Следующий шаг
+Получить итог run 47144361082. При успехе зафиксировать проверку startup pipeline и перейти к отбору первых легальных источников для объявлений и прямого поиска объектов/контактов. При ошибке исправить тест или startup pipeline до интеграций.
