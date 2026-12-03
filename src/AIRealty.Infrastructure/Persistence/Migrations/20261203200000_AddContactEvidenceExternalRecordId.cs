@@ -6,7 +6,7 @@ namespace AIRealty.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(AppDbContext))]
 [Migration("20261203200000_AddContactEvidenceExternalRecordId")]
-public sealed class AddContactEvidenceExternalRecordId : Migration
+public sealed partial class AddContactEvidenceExternalRecordId : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
