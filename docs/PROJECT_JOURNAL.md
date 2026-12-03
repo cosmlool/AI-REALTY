@@ -770,3 +770,28 @@ AI-REALTY имеет два равноправных контура поиска
 
 ### Следующий шаг
 - Дождаться Windows CI для транзакционного изменения. После успеха перейти к межпроцессной SQLite lease для одного SourceId.
+
+
+## 2026-12-04 — Запись 025: межпроцессная SQLite lease источников
+
+### Проверка перед работой
+- Проверен актуальный main HEAD перед началом: 9897bccee10c7f801a63d0903959dcd85c7625eb.
+- Подтверждён Windows CI run 47215569837: success; транзакционный Owner Discovery прошёл Release build и тесты.
+- Проверены три orchestration service, Infrastructure DI и существующая SQLite migration/test схема.
+
+### Реализовано
+- Добавлен Application контракт ISourceExecutionLeaseManager / ISourceExecutionLease.
+- Добавлен SqliteSourceExecutionLeaseManager с атомарным SQLite upsert по SourceId и условием истечения предыдущей lease.
+- Каждый владелец получает случайный OwnerToken. TTL — 3 минуты, heartbeat — 1 минута.
+- Heartbeat и release создают независимый AppDbContext через IDbContextFactory; DbContext прикладного сценария не используется параллельно.
+- Ошибка heartbeat или потеря записи отменяет LostToken; все три сценария (ListingCollection, PropertyDiscovery, OwnerDiscovery) связывают LostToken с токеном текущей операции.
+- Release удаляет строку только при совпадении SourceId + OwnerToken.
+- Добавлена миграция 20261204120000_AddSourceExecutionLeases и SQLite integration test с независимыми контекстами: второй владелец не получает активную lease, после освобождения первым может получить её.
+- В Infrastructure DI зарегистрированы DbContextFactory и singleton lease manager. In-process SemaphoreSlim сохранены.
+
+### Коммиты и проверки
+- Изменения добавлялись последовательными коммитами: 6deb49a (контракт), 51cb2a4 (lease manager), 1d4d28e (migration), 2544dc6 (DI), ee5d85d (тест).
+- Windows CI run 47217932781 для последнего коммита запущен; итог пока ожидается. Этап не объявляется завершённым до зелёного CI.
+
+### Следующий шаг
+- После успешного CI добавить continuation cursor/hasMore для Property Discovery и Owner Discovery с атомарным сохранением данных страницы и cursor; при ошибке cursor не должен продвигаться.
