@@ -2,9 +2,7 @@ using AIRealty.Application.Contracts;
 
 namespace AIRealty.Application.Abstractions;
 
-public interface ISourceAdapter
+public interface ISourceAdapter : ISourceAdapterDescriptor
 {
-    string Key { get; }
-    string DisplayName { get; }
     Task<SourceFetchBatch> FetchAsync(SourceFetchRequest request, CancellationToken cancellationToken);
 }
