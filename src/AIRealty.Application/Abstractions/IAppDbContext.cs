@@ -21,4 +21,6 @@ public interface IAppDbContext
     DbSet<CollectionRun> CollectionRuns { get; }
     DbSet<PropertyMatchCandidate> PropertyMatchCandidates { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+    Task<IAppDbTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
+    void ClearChangeTracker();
 }
