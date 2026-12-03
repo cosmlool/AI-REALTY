@@ -26,7 +26,8 @@ public sealed record DiscoveryExecutionResult(
 /// <summary>Persists discovered physical-property candidates without promoting them to verified Property records.</summary>
 public sealed class PropertyDiscoveryService(
     IAppDbContext db,
-    ISourceAdapterCatalog catalog) : IPropertyDiscoveryService
+    ISourceAdapterCatalog catalog,
+    ISourceExecutionLeaseManager leaseManager) : IPropertyDiscoveryService
 {
     private static readonly ConcurrentDictionary<long, SemaphoreSlim> SourceLocks = new();
 
@@ -41,7 +42,9 @@ public sealed class PropertyDiscoveryService(
 
         try
         {
-            return await DiscoverCoreAsync(sourceId, searchText, cancellationToken);
+            await using var lease = await leaseManager.AcquireAsync(sourceId, cancellationToken);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lease.LostToken);
+            return await DiscoverCoreAsync(sourceId, searchText, linked.Token);
         }
         finally
         {
