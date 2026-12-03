@@ -75,7 +75,7 @@ public sealed class OwnerDiscoveryService(
             var rejected = 0;
             var warnings = new List<string>();
             var batch = new Dictionary<string, TrackedOwnerEvidence>(
-                StringComparer.OrdinalIgnoreCase);
+                StringComparer.Ordinal);
             var newItems = new List<TrackedOwnerEvidence>();
 
             foreach (var record in records)
@@ -197,8 +197,8 @@ public sealed class OwnerDiscoveryService(
                     var title = record.EvidenceTitle.Trim();
                     var excerpt = Clean(record.EvidenceExcerpt);
                     if (tracked.Evidence.EvidenceTitle != title || tracked.Evidence.EvidenceExcerpt != excerpt ||
-                        tracked.Evidence.ExternalRecordId != externalRecordId ||
-                        tracked.Evidence.EvidenceUrl != evidenceUrl)
+                        (externalRecordId is not null && tracked.Evidence.ExternalRecordId != externalRecordId) ||
+                        (evidenceUrl is not null && tracked.Evidence.EvidenceUrl != evidenceUrl))
                         changed = true;
                     tracked.Evidence.ExternalRecordId = externalRecordId ?? tracked.Evidence.ExternalRecordId;
                     tracked.Evidence.EvidenceUrl = evidenceUrl ?? tracked.Evidence.EvidenceUrl;
