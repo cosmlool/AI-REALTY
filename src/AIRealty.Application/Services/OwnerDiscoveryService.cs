@@ -20,7 +20,8 @@ public interface IOwnerDiscoveryService
 /// </summary>
 public sealed class OwnerDiscoveryService(
     IAppDbContext db,
-    ISourceAdapterCatalog catalog) : IOwnerDiscoveryService
+    ISourceAdapterCatalog catalog,
+    ISourceExecutionLeaseManager leaseManager) : IOwnerDiscoveryService
 {
     private static readonly ConcurrentDictionary<long, SemaphoreSlim> SourceLocks = new();
 
@@ -36,7 +37,9 @@ public sealed class OwnerDiscoveryService(
 
         try
         {
-            return await DiscoverCoreAsync(sourceId, searchText, propertyAddress, cancellationToken);
+            await using var lease = await leaseManager.AcquireAsync(sourceId, cancellationToken);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lease.LostToken);
+            return await DiscoverCoreAsync(sourceId, searchText, propertyAddress, linked.Token);
         }
         finally
         {
