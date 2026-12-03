@@ -76,6 +76,7 @@ public sealed class OwnerDiscoveryService(
             var warnings = new List<string>();
             var batch = new Dictionary<string, (OwnerLead Lead, Contact Contact, ContactEvidence Evidence)>(
                 StringComparer.OrdinalIgnoreCase);
+            var newItems = new List<(OwnerLead Lead, Contact Contact, ContactEvidence Evidence)>();
 
             foreach (var record in records)
             {
@@ -148,12 +149,16 @@ public sealed class OwnerDiscoveryService(
                         tracked.Lead.ClaimedRole = claimedRole;
                         changed = true;
                     }
-                    tracked.Evidence.EvidenceTitle = record.EvidenceTitle.Trim();
-                    tracked.Evidence.EvidenceExcerpt = Clean(record.EvidenceExcerpt);
+                    var title = record.EvidenceTitle.Trim();
+                    var excerpt = Clean(record.EvidenceExcerpt);
+                    if (tracked.Evidence.EvidenceTitle != title || tracked.Evidence.EvidenceExcerpt != excerpt)
+                        changed = true;
+                    tracked.Evidence.EvidenceTitle = title;
+                    tracked.Evidence.EvidenceExcerpt = excerpt;
                     tracked.Evidence.CapturedUtc = observed;
                     tracked.Lead.UpdatedUtc = observed;
                     tracked.Contact.UpdatedUtc = observed;
-                    if (changed || tracked.Evidence.EvidenceExcerpt != Clean(record.EvidenceExcerpt))
+                    if (changed)
                         updated++;
                     else
                         unchanged++;
@@ -194,26 +199,23 @@ public sealed class OwnerDiscoveryService(
                 };
 
                 db.Contacts.Add(contact);
-                db.OwnerLeads.Add(lead);
-                db.ContactEvidence.Add(evidence);
-                // EF temporary keys are fixed after SaveChanges; relationship is assigned below
-                // through the generated contact key in the single page save.
-                db.OwnerLeads.Entry(lead).Property(x => x.ContactId).CurrentValue = contact.Id;
-                db.OwnerLeads.Entry(lead).Property(x => x.ContactId).IsTemporary = true;
-                db.ContactEvidence.Entry(evidence).Property(x => x.OwnerLeadId).CurrentValue = lead.Id;
-                db.ContactEvidence.Entry(evidence).Property(x => x.OwnerLeadId).IsTemporary = true;
+                newItems.Add((lead, contact, evidence));
                 batch[evidenceUrl] = (lead, contact, evidence);
                 created++;
             }
 
-            // Save in two phases so generated FK values are explicit and portable across EF providers.
+            // Persist generated keys in dependency order; no navigation properties are required by the contract.
             await db.SaveChangesAsync(cancellationToken);
-            foreach (var item in batch.Values)
+            foreach (var item in newItems)
             {
                 item.Lead.ContactId = item.Contact.Id;
+                db.OwnerLeads.Add(item.Lead);
+            }
+            await db.SaveChangesAsync(cancellationToken);
+            foreach (var item in newItems)
+            {
                 item.Evidence.OwnerLeadId = item.Lead.Id;
-                item.Lead.VerificationStatus = "Unverified";
-                item.Evidence.VerificationStatus = "Unchecked";
+                db.ContactEvidence.Add(item.Evidence);
             }
 
             run.ItemsReceived = records.Count;
