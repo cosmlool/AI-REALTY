@@ -142,3 +142,18 @@ AI-REALTY — персональное Windows-приложение для по�
 3. Расширить discovery contracts continuation cursor/next cursor и реализовать безопасную пагинацию с commit/rollback cursor.
 4. Продолжить проверку официального набора data.mos.ru: подтвердить актуальный dataset ID, дату обновления, лицензию, API/экспорт, поля и квоты. Не использовать исторические ID 523/1022 без официального подтверждения.
 5. После подтверждения условий выбрать первый разрешённый реальный источник и реализовать адаптер. Scheduler с пятиминутным целевым интервалом добавлять только после проверки лимитов источника.
+## Текущее состояние — этап 017 (CI ожидается)
+
+- Последняя база до этапа: commit 9897bccee10c7f801a63d0903959dcd85c7625eb; Windows CI run 47215569837 success.
+- В код добавлен межпроцессный SQLite lease manager для ListingCollection, PropertyDiscovery и OwnerDiscovery.
+- Таблица SourceExecutionLeases создаётся миграцией 20261204120000_AddSourceExecutionLeases; в ней один lease на SourceId, OwnerToken и ExpiresUtc.
+- TTL 3 минуты, heartbeat 1 минута. Для heartbeat/release используется отдельный DbContext через IDbContextFactory.
+- Потеря lease отменяет операцию; release защищён сравнением OwnerToken. In-process SemaphoreSlim сохранены.
+- Добавлен SQLite тест конкуренции независимых DbContext.
+- Последний коммит этапа: ee5d85d58f5447a763016b0278b5a2a0ae95ff9c. Windows CI run 47217932781 ещё выполняется; этап не считать завершённым до success.
+
+## Следующий этап
+1. Расширить PropertyDiscovery и OwnerDiscovery contracts полями ContinuationCursor, NextCursor и HasMore.
+2. Записывать данные страницы и новый cursor атомарно: cursor продвигается только вместе с успешной записью всех данных страницы.
+3. Проверить отмену, сбой в середине страницы, повтор страницы и последнюю страницу без next cursor.
+4. Обновить журнал и checkpoint после CI.
