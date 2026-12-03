@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-03
-Версия документа: 1.5
-Статус: полная MVP-модель SQLite из 15 сущностей; общий каталог capabilities адаптеров; ingestion pipeline объявлений и canonical normalizer реализованы; CI после нормализации ожидает итоговой проверки
+Версия документа: 1.6
+Статус: ingestion pipeline объявлений и canonical normalizer реализованы; добавлены тесты отмены, конкурентного запуска и повторяющихся ID внутри batch; CI для тестов устойчивости ожидает итоговой проверки
 
 ## Назначение
 
@@ -47,7 +47,7 @@ AI-REALTY — персональное Windows-приложение для по�
 - Добавлен `DatabaseStartupTests`: проверяет запуск Generic Host, автоматическое применение миграций и доступность SQLite после старта. Первый тестовый прогон обнаружил блокировку файла при cleanup; добавлены явное освобождение Host и `Pooling=False` в тестовом connection string. Повторный Windows CI run 47144651868 для commit `0153336f9fce17eb6b786fd08f70ae513dd90d3e` завершился успешно: Release build — 0 warnings / 0 errors; 12 тестов прошли (3 Domain + 9 Infrastructure); EF CLI подтвердил отсутствие pending model changes. Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47144651868.
 - Реальные источники, карта, AI-провайдер, полноценная навигация и установщик ещё не созданы. ListingCollectionService пока обрабатывает только сырые записи от уже зарегистрированного адаптера; нормализация полей, Property deduplication, прямой discovery orchestration и scheduler ещё не реализованы.
 - Добавлен ListingCollectionService: выбор адаптера по Source.Code, CollectionRun, in-process per-source semaphore, обработка одной страницы, cursor, сырые Listing и ListingSnapshot, счётчики и статусы ошибок. После исправления тестового fixture Windows CI run 47153060763 для commit 3c947d945b4f0576ae0f7419b6f24b8cd0c31332 завершился success.
-- Добавлены NormalizedListingFields, ListingNormalizationResult и ListingPayloadNormalizer. Сервис применяет canonical поля к Listing; невалидный JSON/значения не теряют исходную запись, она сохраняется raw-only с предупреждением. Единицы цены/площади/координат заданы явно и не угадываются. Добавлены тесты нормализатора, сохранения нормализованных полей и ошибки адаптера. Последующие коммиты: 8423c514e65ffbc14dab2c80990cea7f0bc03824, df5bb8b91ec770bb53dc3981e33392a5a7ae5685, 0a95af2b099dfa6a6e0b1055add639c7afcb4ffc, 8062d89d80404ccd246cdc6d2f1681a38e8aa17d, bf91acd7d63d0de3d1c8ffa45805a118ad380fc6, d0e549072fc713ff7de399abf7ed99b97e90b7a3, 4145247f5cf0cc2d3aeb5ce5eb370584da3bea0e. CI для этих последних изменений ещё требуется проверить.
+- Добавлены NormalizedListingFields, ListingNormalizationResult и ListingPayloadNormalizer. Сервис применяет canonical поля к Listing; невалидный JSON/значения не теряют исходную запись, она сохраняется raw-only с предупреждением. Единицы цены/площади/координат заданы явно и не угадываются. Добавлены тесты нормализатора, сохранения нормализованных полей и ошибки адаптера. Windows CI run 47155581257 для commit d09ebc669d83b124e4359391453d36e3d1f6eeb3 завершился success: Restore, Release Build, Test и EF snapshot check.
 
 ## Принятый технологический стек MVP
 
@@ -122,8 +122,8 @@ AI-REALTY — персональное Windows-приложение для по�
 
 ## Следующий этап
 
-1. Получить итог Windows CI после исправления тестовых данных (commit 9e3c2c0ec26e6ec6092aa958d15f0ca64a8f1b49). При ошибке исправить до расширения ingestion.
-2. Получить итог CI для последнего коммита нормализации. При успехе добавить тесты cancellation/concurrency, дублирующихся идентификаторов в одном batch и атомарности cursor/страницы.
-3. Реализовать orchestrator для прямого обнаружения PropertyLead и OwnerLead/ContactEvidence.
+1. Получить итог CI для commit 6829151a08e75146a48a7432cad3486c188155e8. При сбое исправить тесты/код и повторить.
+2. После успешного CI усилить атомарность обработки страницы и фиксации cursor; проверить конфликтующие идентификаторы и поведение уникальных ограничений.
+3. Спроектировать и реализовать direct discovery orchestrator для PropertyLead, OwnerLead, PropertyContact и ContactEvidence с provenance и статусами проверки.
 4. Продолжить проверку официального набора data.mos.ru: подтвердить актуальный dataset ID, дату обновления, лицензию, API/экспорт, поля и квоты. Не использовать исторические ID 523/1022 без официального подтверждения.
 5. После этого выбрать первый разрешённый реальный источник и реализовать адаптер. Scheduler с пятиминутным целевым интервалом добавлять после проверки лимитов источника.
