@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace AIRealty.Infrastructure.Persistence.Migrations
 {
-    partial class AddContactEvidenceExternalRecordId
+    public sealed partial class AddContactEvidenceExternalRecordId
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
