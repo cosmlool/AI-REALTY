@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-03
-Версия документа: 0.8
-Статус: полная MVP-модель SQLite из 15 сущностей, начальная EF Core migration, model snapshot, design-time factory и проверка отсутствия pending model changes в CI; результат нового CI ожидается
+Версия документа: 0.9
+Статус: полная MVP-модель SQLite из 15 сущностей, начальная EF Core migration, model snapshot и design-time factory; исправляется NuGet security audit, повторный Windows CI запущен
 
 ## Назначение
 
@@ -40,7 +40,8 @@ AI-REALTY — персональное Windows-приложение для по�
 - Добавлен DatabaseMigrationHostedService: перед применением ожидающих миграций существующая файловая БД резервируется в подпапку `backups`, затем вызывается EF Core MigrateAsync. Сервис подключён к Generic Host и запускается до показа главного окна.
 - Добавлены тесты полной схемы и ограничений SQLite. Windows CI run 47140117539 для commit c2cc2d20b3d6f2208cc3c3b4e096b1e4527b88c3 завершился успешно: restore; Release build — 0 warnings / 0 errors; 10 тестов пройдены (3 Domain + 7 Infrastructure). Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47140117539.
 - Начальный WPF-интерфейс по-прежнему является каркасом с навигационными заглушками; реальный runtime запуск на Windows ещё не проверен.
-- Добавлены `AppDbContextModelSnapshot` и `AppDbContextFactory`; локальный `dotnet-ef` закреплён на версии 10.0.0. Новая проверка snapshot через тест и CLI добавлена в CI; результат ожидается.
+- Добавлены `AppDbContextModelSnapshot` и `AppDbContextFactory`; локальный `dotnet-ef` закреплён на версии 10.0.0. Проверка snapshot через тест и CLI добавлена в CI.
+- Первый CI с новыми инструментами остановился на NuGet Audit из-за уязвимых транзитивных `System.Security.Cryptography.Pkcs` и `System.Security.Cryptography.Xml` версии 9.0.0. Добавлены прямые зависимости на исправленные версии 10.0.13 и 10.0.10; повторный CI run 47142021064 запущен, результат ожидается.
 - Реальные источники, карта, AI-провайдер, полноценная навигация и установщик ещё не созданы.
 
 ## Принятый технологический стек MVP
@@ -116,4 +117,4 @@ AI-REALTY — персональное Windows-приложение для по�
 
 ## Следующий этап
 
-Следующий этап: проверить Windows CI с model snapshot; выполнить фактический запуск WPF на Windows 10/11; затем оценить первые разрешённые источники для обоих контуров поиска. AI/map providers, защищённое хранение секретов и installer/update остаются отдельными решениями.
+Следующий этап: дождаться Windows CI run 47142021064 и подтвердить restore/build/tests/EF snapshot; затем выполнить фактический запуск WPF на Windows 10/11; после этого оценить первые разрешённые источники для обоих контуров поиска. AI/map providers, защищённое хранение секретов и installer/update остаются отдельными решениями.
