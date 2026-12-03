@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Windows;
+using WpfApplication = System.Windows.Application;
 using AIRealty.Infrastructure;
 using AIRealty.Integrations;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace AIRealty.Desktop;
 
-public partial class App : Application
+public partial class App : WpfApplication
 {
     private IHost? _host;
 
