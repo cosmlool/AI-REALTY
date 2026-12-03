@@ -21,11 +21,13 @@
 
 ## 2. Таблицы
 
-### Source — источник объявлений
+### Source — внешний источник данных
 
 - Id: INTEGER PK.
 - Code: TEXT, NOT NULL, UNIQUE — стабильный ключ адаптера.
 - DisplayName: TEXT, NOT NULL.
+- AdapterKind: TEXT, NOT NULL — Listing / PropertyDiscovery / OwnerDiscovery / Hybrid / Manual. Hybrid допускает несколько возможностей; конкретные интерфейсы регистрируются в DI.
+- SourceCategory: TEXT, NOT NULL — ListingPortal / BusinessCenter / PropertyOwnerWebsite / ManagementCompany / PublicRegistry / BusinessDirectory / MapCatalog / Other.
 - IsEnabled: INTEGER bool, NOT NULL.
 - PollIntervalSeconds: INTEGER, NOT NULL, CHECK > 0; общее целевое значение по умолчанию 300.
 - ConfigurationJson: TEXT, NULL — только несекретные параметры.
@@ -164,9 +166,78 @@
 
 CHECK ListingIdA < ListingIdB; UNIQUE(ListingIdA, ListingIdB); MatchScore в диапазоне 0–1000. Кандидат не означает автоматическое слияние. После подтверждения объявления связываются с Property.
 
+
+
+### PropertyLead — найденный, но ещё не подтверждённый объект
+
+Отдельная сущность для зданий и помещений, обнаруженных вне объявлений. Не создавать сразу Property из неподтверждённой записи.
+
+- Id: INTEGER PK.
+- SourceId: INTEGER FK Source, NOT NULL.
+- ExternalRecordId, SourceUrl: TEXT, NULL.
+- DisplayName, PropertyType, AddressText, Region, City, District: TEXT, NULL.
+- LatitudeE6, LongitudeE6: INTEGER, NULL.
+- ApproxAreaHundredthsSqm: INTEGER, NULL.
+- DiscoveryStatus: TEXT, NOT NULL — New / NeedsReview / Verified / Promoted / Rejected.
+- ConfidenceScore: INTEGER, NULL — шкала 0–1000, не вероятность.
+- RawPayloadJson, ContentHash: TEXT, NULL.
+- FirstSeenUtc, LastSeenUtc, CreatedUtc, UpdatedUtc: TEXT, NOT NULL.
+- PromotedPropertyId: INTEGER FK Property, NULL — заполняется после проверки/создания Property.
+
+Индексы: (SourceId, ExternalRecordId), (DiscoveryStatus, LastSeenUtc), адресные поля и координаты по сценариям поиска. Уникальность ExternalRecordId — частичная по SourceId при NOT NULL. Нельзя автоматически превращать неподтверждённый PropertyLead в подтверждённый Property только по совпадению адреса.
+
+### OwnerLead — потенциальный собственник или организация для контакта
+
+Рабочая карточка поиска и проверки стороны, которая может владеть объектом или представлять его.
+
+- Id: INTEGER PK.
+- ContactId: INTEGER FK Contact, NOT NULL — физическое лицо или организация; для организации использовать ContactType=Company.
+- PropertyId: INTEGER FK Property, NULL.
+- PropertyLeadId: INTEGER FK PropertyLead, NULL.
+- LeadStatus: TEXT, NOT NULL — New / Researching / ContactFound / VerificationRequired / Verified / Contacted / NotRelevant / Rejected.
+- ClaimedRole: TEXT, NOT NULL — Owner / OwnerRepresentative / ManagementCompany / LeasingDepartment / Tenant / Broker / Unknown.
+- VerificationStatus: TEXT, NOT NULL — Unverified / PartiallyVerified / Verified / Disputed.
+- ConfidenceScore: INTEGER, NULL — шкала 0–1000, не вероятность.
+- Notes: TEXT, NULL.
+- CreatedUtc, UpdatedUtc: TEXT, NOT NULL.
+
+CHECK: PropertyId и PropertyLeadId не должны быть одновременно заполнены. Контакт может быть связан с несколькими объектами и иметь разные роли. Статус Verified допускается только после явного подтверждения пользователем или надёжным допустимым источником; AI-оценка сама по себе подтверждением не является. Индексы по LeadStatus, ContactId, PropertyId, PropertyLeadId.
+
+### PropertyContact — связь контакта с подтверждённым объектом
+
+- Id: INTEGER PK.
+- PropertyId: INTEGER FK Property, NOT NULL.
+- ContactId: INTEGER FK Contact, NOT NULL.
+- Role: TEXT, NOT NULL — Owner / OwnerRepresentative / ManagementCompany / LeasingDepartment / Tenant / Broker / Unknown.
+- VerificationStatus: TEXT, NOT NULL — Unverified / PartiallyVerified / Verified / Disputed.
+- ConfidenceScore: INTEGER, NULL — шкала 0–1000, не вероятность.
+- IsPrimary: INTEGER bool, NOT NULL.
+- Notes: TEXT, NULL.
+- CreatedUtc, UpdatedUtc: TEXT, NOT NULL.
+
+Не вводить уникальность ContactId+PropertyId без Role: одна компания может иметь несколько функций. Индексы PropertyId, ContactId, VerificationStatus. Связь не доказывает право собственности, пока VerificationStatus не Verified и не указано основание.
+
+### ContactEvidence — источник подтверждения связи контакта с объектом
+
+- Id: INTEGER PK.
+- PropertyContactId: INTEGER FK PropertyContact, NULL.
+- OwnerLeadId: INTEGER FK OwnerLead, NULL.
+- SourceId: INTEGER FK Source, NULL — если подтверждение пришло из зарегистрированного источника.
+- EvidenceType: TEXT, NOT NULL — OfficialWebsite / PublicRegistry / CompanyDisclosure / BusinessDirectory / DirectConfirmation / UserNote / Other.
+- EvidenceUrl: TEXT, NULL.
+- EvidenceTitle: TEXT, NULL.
+- EvidenceExcerpt: TEXT, NULL — короткий фрагмент, необходимый для объяснения связи.
+- CapturedUtc: TEXT, NOT NULL.
+- CheckedUtc: TEXT, NULL.
+- VerificationStatus: TEXT, NOT NULL — Unchecked / Supports / Contradicts / Outdated.
+- Notes: TEXT, NULL.
+
+CHECK: ровно одно из PropertyContactId или OwnerLeadId заполнено. EvidenceUrl и SourceId могут отсутствовать для пользовательской заметки или прямого подтверждения. Сохранять URL, дату проверки и контекст, чтобы пользователь мог перепроверить происхождение сведений. Не сохранять избыточные персональные данные и закрытые сведения.
+
+
 ## 3. Связи
 
-- Source 1:N Listing.
+- Source 1:N Listing и PropertyLead.
 - Source 1:N CollectionRun.
 - Property 1:N Listing; FK на стороне Listing nullable.
 - Listing 1:N ListingSnapshot.
@@ -177,6 +248,10 @@ CHECK ListingIdA < ListingIdB; UNIQUE(ListingIdA, ListingIdB); MatchScore в д�
 - DealRequest 1:N ContactListing (необязательно).
 - CollectionRun 1:N ListingSnapshot (FK nullable).
 - PropertyMatchCandidate связывает две записи Listing в ролях A и B.
+- Source 1:N PropertyLead; PropertyLead может быть преобразован в Property после проверки.
+- Contact 1:N OwnerLead; OwnerLead относится к Property либо PropertyLead.
+- Property N:N Contact через PropertyContact.
+- PropertyContact и OwnerLead имеют отдельные записи ContactEvidence.
 
 ## 4. Соглашения SQLite / EF Core
 
@@ -195,9 +270,11 @@ CHECK ListingIdA < ListingIdB; UNIQUE(ListingIdA, ListingIdB); MatchScore в д�
 
 ## 5. Контракты Application
 
-### Source Adapter
+### Source Adapters
 
-Схематичный контракт:
+Для источников объявлений сохраняется ISourceAdapter. Для поиска объектов и владельцев добавляются отдельные контракты IPropertyDiscoveryAdapter и IOwnerDiscoveryAdapter. Один внешний сайт может реализовывать один или несколько контрактов; Source.AdapterKind отражает набор возможностей.
+
+Схематичный контракт объявления:
 
 - ISourceAdapter: Key, DisplayName и FetchAsync(SourceFetchRequest, CancellationToken) → SourceFetchBatch.
 - SourceFetchRequest: SourceId, ConfigurationJson (только несекретный), ContinuationCursor, ChangedSinceUtc, PageSize.
@@ -218,10 +295,24 @@ Application service создаёт AIAnalysis и управляет статус
 
 Пять минут — целевой интервал мониторинга при запущенном приложении, а не гарантия опроса каждого сайта ровно каждые 300 секунд. У каждого Source свой PollIntervalSeconds, throttling и cursor. Запуски одного источника не пересекаются; при медленном предыдущем запуске новый пропускается или переносится. Retry ограничены, с exponential backoff и jitter. Соблюдаются официальные API, условия использования и лимиты источника. Если источник не допускает такой интервал, его фактический интервал будет больше. Запрещён обход CAPTCHA, авторизации и paywall.
 
+### Поиск объектов и потенциальных собственников
+
+IPropertyDiscoveryAdapter получает доступные сведения об объектах из сайтов бизнес-центров, владельцев недвижимости, каталогов и других разрешённых источников и возвращает PropertyDiscoveryRecord: внешний ID, URL, название, адрес, тип, примерную площадь, координаты, raw JSON и дату наблюдения.
+
+IOwnerDiscoveryAdapter возвращает OwnerDiscoveryRecord: наименование/имя контакта, опубликованные каналы связи, заявленную роль (собственник, управляющая компания, отдел аренды, представитель и т.п.), URL источника и дату получения. Результат всегда предварительный: адаптер не вправе помечать контакт подтверждённым собственником только на основании совпадения названия или адреса.
+
+Application создаёт PropertyLead и OwnerLead, сохраняет ContactEvidence и организует проверку. После проверки PropertyLead может быть преобразован в Property; связь контакта с объектом хранится в PropertyContact. В UI обязательно показывать роль, статус подтверждения, дату проверки и источник каждого сведения.
+
+Прямой поиск ориентирован в первую очередь на опубликованные корпоративные контакты и законно доступные сведения. Доступ к персональным данным правообладателей может быть ограничен законом или правилами реестра; приложение не должно обходить ограничения доступа, собирать закрытые персональные данные или выдавать косвенные признаки за подтверждение права собственности.
+
+### AI и проверка
+
+AI может ранжировать кандидатов, извлекать характеристики из открытых страниц, сопоставлять адреса и объяснять основания связи. AI не является источником юридического подтверждения собственности. Итоговый статус Verified требует явного проверяемого основания и решения пользователя/надёжного источника.
+
 ## 7. Вне MVP
 
 - Полноценная CRM-воронка, задачи, звонки и календарь.
-- Отдельная модель собственников/агентов с историей полномочий.
+- Полноценная юридическая проверка прав собственности и интеграция с закрытыми реестрами.
 - GIS-полигоны и сложные геозоны.
 - Хранение изображений и файлов внутри SQLite.
 - Автоматическое слияние Property и сложный вероятностный matching.
