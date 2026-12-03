@@ -34,6 +34,17 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public void RuntimeModel_MatchesFrozenMigrationSnapshot()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite("Data Source=:memory:")
+            .Options;
+        using var db = new AppDbContext(options);
+
+        Assert.False(db.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
     public async Task MigratedSchema_EnforcesOwnerLeadAndEvidenceConstraints()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
