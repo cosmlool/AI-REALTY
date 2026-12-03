@@ -33,12 +33,23 @@ WHERE SourceExecutionLeases.ExpiresUtc <= {now};", cancellationToken);
     private static string UtcText(DateTimeOffset value) =>
         value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 
-    private sealed class Lease(IDbContextFactory<AppDbContext> factory, long sourceId, string ownerToken)
-        : ISourceExecutionLease
+    private sealed class Lease : ISourceExecutionLease
     {
+        private readonly IDbContextFactory<AppDbContext> _factory;
+        private readonly long _sourceId;
+        private readonly string _ownerToken;
         private readonly CancellationTokenSource _lost = new();
-        private readonly Task _renewal = Task.Run(RenewAsync);
+        private readonly Task _renewal;
         private int _disposed;
+
+        public Lease(IDbContextFactory<AppDbContext> factory, long sourceId, string ownerToken)
+        {
+            _factory = factory;
+            _sourceId = sourceId;
+            _ownerToken = ownerToken;
+            _renewal = Task.Run(RenewAsync);
+        }
+
         public CancellationToken LostToken => _lost.Token;
 
         private async Task RenewAsync()
@@ -48,10 +59,10 @@ WHERE SourceExecutionLeases.ExpiresUtc <= {now};", cancellationToken);
             {
                 while (await timer.WaitForNextTickAsync(_lost.Token))
                 {
-                    await using var db = await factory.CreateDbContextAsync(_lost.Token);
+                    await using var db = await _factory.CreateDbContextAsync(_lost.Token);
                     var expires = UtcText(DateTimeOffset.UtcNow.Add(LeaseDuration));
                     var count = await db.Database.ExecuteSqlInterpolatedAsync(
-                        $"UPDATE SourceExecutionLeases SET ExpiresUtc = {expires} WHERE SourceId = {sourceId} AND OwnerToken = {ownerToken};",
+                        $"UPDATE SourceExecutionLeases SET ExpiresUtc = {expires} WHERE SourceId = {_sourceId} AND OwnerToken = {_ownerToken};",
                         _lost.Token);
                     if (count != 1) { _lost.Cancel(); return; }
                 }
@@ -68,7 +79,7 @@ WHERE SourceExecutionLeases.ExpiresUtc <= {now};", cancellationToken);
             catch (OperationCanceledException) { }
             try
             {
-                await using var db = await factory.CreateDbContextAsync();
+                await using var db = await _factory.CreateDbContextAsync();
                 await db.Database.ExecuteSqlInterpolatedAsync(
                     $"DELETE FROM SourceExecutionLeases WHERE SourceId = {sourceId} AND OwnerToken = {ownerToken};");
             }
