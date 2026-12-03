@@ -50,3 +50,10 @@ GitHub Actions workflow `.github/workflows/build.yml` выполняет restore
 - Run 47141269694 для commit `86f181a1c125f6746726aa3d43b39c1815b12c44` остановился на Restore: NuGet Audit выдал NU1902/NU1903 для транзитивных `System.Security.Cryptography.Pkcs 9.0.0` и `System.Security.Cryptography.Xml 9.0.0`. Build, Test и snapshot CLI были пропущены.
 - Добавлены прямые зависимости на исправленные .NET 10 версии: Pkcs 10.0.13 и Xml 10.0.10.
 - Повторный run 47142021064 для commit `1d02c6f7c3cd7836046a2cdb05297e032bb3fbc9` запущен; итог пока ожидается.
+
+
+## Диагностика EF Core model snapshot
+
+- Run 47142291614: NuGet restore успешно завершился; Release build — 0 warnings / 0 errors; 3 Domain tests passed; Infrastructure — 5 passed / 3 failed.
+- Падения вызваны `PendingModelChangesWarning`: ручной `AppDbContextModelSnapshot` расходится с runtime model. Миграционные тесты остановлены EF Core до применения SQL.
+- В диагностическом run 47143432995 workflow временно запускает `dotnet ef migrations add SnapshotProbe` и выводит сгенерированную миграцию и diff snapshot. Результат ещё ожидается.
