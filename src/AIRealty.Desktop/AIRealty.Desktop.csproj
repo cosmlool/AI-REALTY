@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AIRealty.Application/AIRealty.Application.csproj" />
+    <ProjectReference Include="../AIRealty.Infrastructure/AIRealty.Infrastructure.csproj" />
+    <ProjectReference Include="../AIRealty.Integrations/AIRealty.Integrations.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+</Project>
