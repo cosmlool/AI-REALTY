@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddSingleton<ISourceAdapterCatalog, SourceAdapterCatalog>();
         services.AddScoped<IListingCollectionService, ListingCollectionService>();
         services.AddScoped<IPropertyDiscoveryService, PropertyDiscoveryService>();
+        services.AddScoped<IOwnerDiscoveryService, OwnerDiscoveryService>();
         return services;
     }
 }
