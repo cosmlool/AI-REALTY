@@ -175,11 +175,126 @@ public sealed class ListingCollectionServiceTests
         Assert.Contains("adapter failure", run.ErrorSummary, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task DuplicateExternalIdsInOneBatchUpdateSingleListing()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = CreateSource();
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+
+        var adapter = new FakeListingAdapter
+        {
+            Batch = new SourceFetchBatch(
+            [
+                new RawListingRecord("duplicate-1", "https://example.test/a", """{"title":"Первая версия"}""", DateTimeOffset.UtcNow, null, null),
+                new RawListingRecord("duplicate-1", "https://example.test/a", """{"title":"Вторая версия"}""", DateTimeOffset.UtcNow, null, null)
+            ], "next", false, [])
+        };
+
+        var result = await new ListingCollectionService(db, new SourceAdapterCatalog([adapter]))
+            .CollectNextPageAsync(source.Id, CancellationToken.None);
+
+        Assert.Equal(1, result.ItemsCreated);
+        Assert.Equal(1, result.ItemsUpdated);
+        Assert.Equal(1, await db.Listings.CountAsync());
+        Assert.Equal(2, await db.ListingSnapshots.CountAsync());
+        Assert.Contains("Вторая версия", (await db.Listings.SingleAsync()).RawPayloadJson);
+    }
+
+    [Fact]
+    public async Task CancellationIsRecordedAndDoesNotAdvanceCursor()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = CreateSource();
+        source.Cursor = "saved-cursor";
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+
+        var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var adapter = new FakeListingAdapter
+        {
+            FetchHandler = async (_, token) =>
+            {
+                entered.TrySetResult(true);
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return new SourceFetchBatch([], "new-cursor", false, []);
+            }
+        };
+        var service = new ListingCollectionService(db, new SourceAdapterCatalog([adapter]));
+        using var cts = new CancellationTokenSource();
+        var collection = service.CollectNextPageAsync(source.Id, cts.Token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => collection);
+
+        Assert.Equal("saved-cursor", source.Cursor);
+        var run = await db.CollectionRuns.SingleAsync();
+        Assert.Equal("Cancelled", run.Status);
+        Assert.Empty(await db.Listings.ToListAsync());
+    }
+
+    [Fact]
+    public async Task RejectsConcurrentRunForSameSource()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = CreateSource();
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+
+        var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var adapter = new FakeListingAdapter
+        {
+            FetchHandler = async (_, _) =>
+            {
+                entered.TrySetResult(true);
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                return new SourceFetchBatch([], null, false, []);
+            }
+        };
+        var service = new ListingCollectionService(db, new SourceAdapterCatalog([adapter]));
+
+        var firstRun = service.CollectNextPageAsync(source.Id, CancellationToken.None);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.CollectNextPageAsync(source.Id, CancellationToken.None));
+        release.TrySetResult(true);
+        var result = await firstRun;
+
+        Assert.Equal("Completed", result.Status);
+        Assert.Equal(1, await db.CollectionRuns.CountAsync());
+    }
+
+    private static Source CreateSource() => new()
+    {
+        Code = "test-feed",
+        DisplayName = "Test feed",
+        AdapterKind = "Listing",
+        SourceCategory = "Marketplace",
+        CreatedUtc = DateTimeOffset.UtcNow,
+        UpdatedUtc = DateTimeOffset.UtcNow
+    };
+
     private sealed class FakeListingAdapter : ISourceAdapter
     {
         public string Key => "test-feed";
         public string DisplayName => "Test feed";
         public bool ThrowOnFetch { get; set; }
+        public Func<SourceFetchRequest, CancellationToken, Task<SourceFetchBatch>>? FetchHandler { get; set; }
         public SourceFetchBatch Batch { get; set; } = new(
             [new RawListingRecord("external-1", "https://example.test/listing/1", "{\"price\":100}", DateTimeOffset.UtcNow, null, null)],
             "page-2", true, []);
@@ -188,7 +303,7 @@ public sealed class ListingCollectionServiceTests
         {
             if (ThrowOnFetch)
                 throw new InvalidOperationException("adapter failure");
-            return Task.FromResult(Batch);
+            return FetchHandler is null ? Task.FromResult(Batch) : FetchHandler(request, cancellationToken);
         }
     }
 }
