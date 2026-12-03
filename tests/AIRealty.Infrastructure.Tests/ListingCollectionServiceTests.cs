@@ -48,7 +48,7 @@ public sealed class ListingCollectionServiceTests
         Assert.Equal(1, await db.CollectionRuns.CountAsync());
 
         adapter.Batch = new SourceFetchBatch(
-            [new RawListingRecord("external-1", "https://example.test/listing/1", "{\"price\":120}", DateTimeOffset.UtcNow, null, null)],
+            [new RawListingRecord("external-1", "https://example.test/listing/1", "{\"price\":100}", DateTimeOffset.UtcNow, null, null)],
             null, false, []);
 
         var second = await service.CollectNextPageAsync(source.Id, CancellationToken.None);
