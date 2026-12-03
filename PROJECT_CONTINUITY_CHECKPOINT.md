@@ -2,7 +2,7 @@
 
 Дата: 2026-12-03
 Версия документа: 1.0
-Статус: полная MVP-модель SQLite из 15 сущностей, начальная EF Core migration и design-time factory; EF Core обновлён до 10.0.13, ручной model snapshot заменён EF-generated snapshot; проверка Windows CI ожидается
+Статус: полная MVP-модель SQLite из 15 сущностей, EF Core 10.0.13, сгенерированный model snapshot; базовые проверки CI проходят, добавлен тест запуска Generic Host и SQLite migration
 
 ## Назначение
 
@@ -42,8 +42,9 @@ AI-REALTY — персональное Windows-приложение для по�
 - Начальный WPF-интерфейс по-прежнему является каркасом с навигационными заглушками; реальный runtime запуск на Windows ещё не проверен.
 - Добавлены `AppDbContextModelSnapshot` и `AppDbContextFactory`; EF Core runtime, SQLite provider, Design и локальный `dotnet-ef` согласованы на версии 10.0.13.
 - NuGet Audit блокировал restore из-за уязвимых транзитивных версий 9.0.0; после согласованного обновления пакетов restore и Release build проходят без предупреждений и ошибок.
-- Первоначальный snapshot был вручную упрощён и не отражал фактическую EF relational model (в частности, generated table/index/column metadata). EF diagnostic migration показала попытки переименования таблиц и индексов и перестройки колонок. Snapshot заменён полной версией, автоматически сгенерированной EF Core 10.0.13; временный diagnostic step удалён из workflow.
-- На commit `d92b802c73346ac915667b3768fddcc84d7a0d49` запущен обычный Windows CI run 47143939849; на момент обновления выполнялся Restore. Итог тестов и `has-pending-model-changes` ещё не подтверждён.
+- Первоначальный ручной snapshot заменён полным EF-generated snapshot (1141 строка) с relational metadata. Временный диагностический step удалён из workflow.
+- Windows CI run 47143939849 для commit `d92b802c73346ac915667b3768fddcc84d7a0d49` завершился успешно: Release build — 0 warnings / 0 errors; 11 тестов прошли (3 Domain + 8 Infrastructure); EF CLI сообщил `No changes have been made to the model since the last migration`. Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47143939849.
+- Добавлен `DatabaseStartupTests`: проверяет запуск Generic Host, автоматическое применение миграций и доступность SQLite после старта. Windows CI run 47144361082 для commit `95d937441a410c994c8331b0cc8a4b4effe61e85` ещё выполняется.
 - Реальные источники, карта, AI-провайдер, полноценная навигация и установщик ещё не созданы.
 
 ## Принятый технологический стек MVP
@@ -119,4 +120,4 @@ AI-REALTY — персональное Windows-приложение для по�
 
 ## Следующий этап
 
-Дождаться результата Windows CI run 47143939849: Release build, все тесты и CLI `has-pending-model-changes`. При успехе выполнить WPF runtime smoke test на Windows 10/11, затем начать отбор первых разрешённых источников для двух контуров поиска. При ошибке исправить её до подключения источников.
+Подтвердить CI run 47144361082 с новым DatabaseStartupTests: Host должен запускаться, применять SQLite migration и предоставлять готовую БД до открытия UI. Затем перейти к первым разрешённым источникам данных для обоих контуров поиска и определить минимальную вертикаль сбора.
