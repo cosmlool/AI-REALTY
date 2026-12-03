@@ -1,7 +1,7 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-03
-Версия документа: 1.3
+Версия документа: 1.4
 Статус: полная MVP-модель SQLite из 15 сущностей; общий каталог capabilities адаптеров; первый Application ingestion pipeline для объявлений реализован; CI run 47150142529 прошёл успешно; новый CI для ingestion-изменений ожидает результата
 
 ## Назначение
@@ -46,7 +46,7 @@ AI-REALTY — персональное Windows-приложение для по�
 - Windows CI run 47143939849 для commit `d92b802c73346ac915667b3768fddcc84d7a0d49` завершился успешно: Release build — 0 warnings / 0 errors; 11 тестов прошли (3 Domain + 8 Infrastructure); EF CLI сообщил `No changes have been made to the model since the last migration`. Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47143939849.
 - Добавлен `DatabaseStartupTests`: проверяет запуск Generic Host, автоматическое применение миграций и доступность SQLite после старта. Первый тестовый прогон обнаружил блокировку файла при cleanup; добавлены явное освобождение Host и `Pooling=False` в тестовом connection string. Повторный Windows CI run 47144651868 для commit `0153336f9fce17eb6b786fd08f70ae513dd90d3e` завершился успешно: Release build — 0 warnings / 0 errors; 12 тестов прошли (3 Domain + 9 Infrastructure); EF CLI подтвердил отсутствие pending model changes. Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47144651868.
 - Реальные источники, карта, AI-провайдер, полноценная навигация и установщик ещё не созданы. ListingCollectionService пока обрабатывает только сырые записи от уже зарегистрированного адаптера; нормализация полей, Property deduplication, прямой discovery orchestration и scheduler ещё не реализованы.
-- Добавлен ListingCollectionService: выбор адаптера по Source.Code, CollectionRun, in-process per-source semaphore, обработка одной страницы, cursor, сырые Listing и ListingSnapshot, счётчики и статусы ошибок. Добавлены SQLite-тесты; новый CI после этих изменений ожидает проверки.
+- Добавлен ListingCollectionService: выбор адаптера по Source.Code, CollectionRun, in-process per-source semaphore, обработка одной страницы, cursor, сырые Listing и ListingSnapshot, счётчики и статусы ошибок. Добавлены SQLite-тесты; CI run 47151393667: сборка прошла, но один тест был некорректен (повторная запись содержала отличающийся raw JSON). Исправлено тестовое значение price=120 на price=100; commit 9e3c2c0ec26e6ec6092aa958d15f0ca64a8f1b49. Новый CI ожидает результата.
 
 ## Принятый технологический стек MVP
 
@@ -121,7 +121,7 @@ AI-REALTY — персональное Windows-приложение для по�
 
 ## Следующий этап
 
-1. Получить итог нового Windows CI после добавления ListingCollectionService и его SQLite-тестов. При ошибке исправить до расширения ingestion.
+1. Получить итог Windows CI после исправления тестовых данных (commit 9e3c2c0ec26e6ec6092aa958d15f0ca64a8f1b49). При ошибке исправить до расширения ingestion.
 2. После зелёного CI — вынести нормализацию/валидацию объявлений в отдельные компоненты и добавить тесты ошибок, повторов и конкурентного запуска.
 3. Реализовать orchestrator для прямого обнаружения PropertyLead и OwnerLead/ContactEvidence.
 4. Продолжить проверку официального набора data.mos.ru: подтвердить актуальный dataset ID, дату обновления, лицензию, API/экспорт, поля и квоты. Не использовать исторические ID 523/1022 без официального подтверждения.
