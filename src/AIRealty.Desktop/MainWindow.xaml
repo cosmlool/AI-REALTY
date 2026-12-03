@@ -1,0 +1,62 @@
+<Window x:Class="AIRealty.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AI-REALTY" Height="760" Width="1280"
+        MinHeight="620" MinWidth="1000"
+        WindowStartupLocation="CenterScreen">
+    <Grid Background="#F4F6F8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Background="#172331" Padding="18">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="AI-REALTY" Foreground="White" FontSize="22" FontWeight="Bold" Margin="4,8,4,28" />
+                    <Button Content="Обзор" HorizontalContentAlignment="Left" />
+                    <Button Content="Объявления" HorizontalContentAlignment="Left" />
+                    <Button Content="Прямой поиск объектов" HorizontalContentAlignment="Left" />
+                    <Button Content="Собственники и контакты" HorizontalContentAlignment="Left" />
+                    <Button Content="Карта" HorizontalContentAlignment="Left" />
+                    <Button Content="Клиенты" HorizontalContentAlignment="Left" />
+                    <Button Content="Заявки" HorizontalContentAlignment="Left" />
+                    <Button Content="Источники" HorizontalContentAlignment="Left" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="MVP · Москва и Московская область" Foreground="#AAB7C4" Margin="4,16,4,4" />
+            </DockPanel>
+        </Border>
+        <Grid Grid.Column="1" Margin="28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel>
+                <TextBlock Text="Рабочий стол" FontSize="28" FontWeight="SemiBold" Foreground="#172331" />
+                <TextBlock Text="Поиск коммерческой недвижимости: объявления и прямое обнаружение объектов" Foreground="#647386" Margin="0,6,0,20" />
+            </StackPanel>
+            <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,18">
+                <Border Background="White" CornerRadius="8" Padding="18" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="Поиск объявлений" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Площадки, предложения об аренде и продаже" Foreground="#647386" Margin="0,8,0,0" />
+                        <TextBlock Text="Подключение источников ещё не выполнено" Foreground="#9A6B25" Margin="0,12,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Background="White" CornerRadius="8" Padding="18" Margin="8,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Прямой поиск" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Объекты, собственники, управляющие компании и контакты" Foreground="#647386" Margin="0,8,0,0" />
+                        <TextBlock Text="Адаптеры поиска ещё не подключены" Foreground="#9A6B25" Margin="0,12,0,0" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+            <Border Grid.Row="2" Background="White" CornerRadius="8" Padding="20">
+                <StackPanel>
+                    <TextBlock Text="Состояние проекта" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="Каркас интерфейса создан. Следующий этап — миграции SQLite, тесты связей и первые источники данных." Foreground="#647386" TextWrapping="Wrap" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
