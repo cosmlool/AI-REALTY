@@ -28,7 +28,8 @@ public sealed record CollectionExecutionResult(
 /// <summary>Fetches and persists one page from a listing source. Scheduling remains a separate concern.</summary>
 public sealed class ListingCollectionService(
     IAppDbContext db,
-    ISourceAdapterCatalog catalog) : IListingCollectionService
+    ISourceAdapterCatalog catalog,
+    ISourceExecutionLeaseManager leaseManager) : IListingCollectionService
 {
     private static readonly ConcurrentDictionary<long, SemaphoreSlim> SourceLocks = new();
 
@@ -42,7 +43,9 @@ public sealed class ListingCollectionService(
 
         try
         {
-            return await CollectPageCoreAsync(sourceId, cancellationToken);
+            await using var lease = await leaseManager.AcquireAsync(sourceId, cancellationToken);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lease.LostToken);
+            return await CollectPageCoreAsync(sourceId, linked.Token);
         }
         finally
         {
