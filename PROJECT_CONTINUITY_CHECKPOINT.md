@@ -2,7 +2,7 @@
 
 Дата: 2026-12-03
 Версия документа: 1.0
-Статус: полная MVP-модель SQLite из 15 сущностей, начальная EF Core migration и design-time factory; Release build проходит на EF Core 10.0.13, выявлено расхождение model snapshot, диагностика через генерацию миграции запущена
+Статус: полная MVP-модель SQLite из 15 сущностей, начальная EF Core migration и design-time factory; EF Core обновлён до 10.0.13, ручной model snapshot заменён EF-generated snapshot; проверка Windows CI ожидается
 
 ## Назначение
 
@@ -40,8 +40,10 @@ AI-REALTY — персональное Windows-приложение для по�
 - Добавлен DatabaseMigrationHostedService: перед применением ожидающих миграций существующая файловая БД резервируется в подпапку `backups`, затем вызывается EF Core MigrateAsync. Сервис подключён к Generic Host и запускается до показа главного окна.
 - Добавлены тесты полной схемы и ограничений SQLite. Windows CI run 47140117539 для commit c2cc2d20b3d6f2208cc3c3b4e096b1e4527b88c3 завершился успешно: restore; Release build — 0 warnings / 0 errors; 10 тестов пройдены (3 Domain + 7 Infrastructure). Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47140117539.
 - Начальный WPF-интерфейс по-прежнему является каркасом с навигационными заглушками; реальный runtime запуск на Windows ещё не проверен.
-- Добавлены `AppDbContextModelSnapshot` и `AppDbContextFactory`; локальный `dotnet-ef` закреплён на версии 10.0.13. Проверка snapshot через тест и CLI добавлена в CI. На EF Core 10.0.13 restore и Release build проходят (0 warnings / 0 errors), но snapshot mismatch вызывает 3 падения инфраструктурных тестов; 5 тестов проходят. Добавлен временный диагностический шаг CI: `dotnet ef migrations add SnapshotProbe`, вывод создаваемого diff и обновлённого snapshot в job log.
-- Первый CI с новыми инструментами остановился на NuGet Audit из-за уязвимых транзитивных пакетов 9.0.0. Все EF Core пакеты и `dotnet-ef` обновлены до 10.0.13; криптографические пакеты закреплены на 10.0.13. После этого restore/build проходят, но тесты выявили расхождение snapshot. Последний диагностический CI run 47143432995 запущен; на момент обновления выполнялся Restore.
+- Добавлены `AppDbContextModelSnapshot` и `AppDbContextFactory`; EF Core runtime, SQLite provider, Design и локальный `dotnet-ef` согласованы на версии 10.0.13.
+- NuGet Audit блокировал restore из-за уязвимых транзитивных версий 9.0.0; после согласованного обновления пакетов restore и Release build проходят без предупреждений и ошибок.
+- Первоначальный snapshot был вручную упрощён и не отражал фактическую EF relational model (в частности, generated table/index/column metadata). EF diagnostic migration показала попытки переименования таблиц и индексов и перестройки колонок. Snapshot заменён полной версией, автоматически сгенерированной EF Core 10.0.13; временный diagnostic step удалён из workflow.
+- На commit `d92b802c73346ac915667b3768fddcc84d7a0d49` запущен обычный Windows CI run 47143939849; на момент обновления выполнялся Restore. Итог тестов и `has-pending-model-changes` ещё не подтверждён.
 - Реальные источники, карта, AI-провайдер, полноценная навигация и установщик ещё не созданы.
 
 ## Принятый технологический стек MVP
@@ -117,4 +119,4 @@ AI-REALTY — персональное Windows-приложение для по�
 
 ## Следующий этап
 
-Следующий этап: получить diff из диагностического CI run 47143432995, заменить ручной snapshot корректным snapshot, сгенерированным EF Core 10.0.13, и при необходимости добавить миграцию только если diff меняет схему. Затем проверить все тесты и CLI `has-pending-model-changes`; после этого выполнить WPF runtime smoke test на Windows и оценить первые разрешённые источники. AI/map providers, защищённое хранение секретов и installer/update остаются отдельными решениями.
+Дождаться результата Windows CI run 47143939849: Release build, все тесты и CLI `has-pending-model-changes`. При успехе выполнить WPF runtime smoke test на Windows 10/11, затем начать отбор первых разрешённых источников для двух контуров поиска. При ошибке исправить её до подключения источников.
