@@ -3,13 +3,13 @@ using System;
 using AIRealty.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
 namespace AIRealty.Infrastructure.Persistence.Migrations
 {
-    [DbContext(typeof(AppDbContext))]
     [DbContext(typeof(AppDbContext))]
     [Migration("20261203200000_AddContactEvidenceExternalRecordId")]
     public sealed partial class AddContactEvidenceExternalRecordId
