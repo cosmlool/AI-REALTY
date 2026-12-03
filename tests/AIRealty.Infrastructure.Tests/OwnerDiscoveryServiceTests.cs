@@ -36,6 +36,7 @@ public sealed class OwnerDiscoveryServiceTests
         Assert.Equal("Unchecked", evidence.VerificationStatus);
         Assert.Equal(source.Id, evidence.SourceId);
         Assert.Equal("https://example.test/contacts/1", evidence.EvidenceUrl);
+        Assert.Equal("owner-1", evidence.ExternalRecordId);
     }
 
     [Fact]
@@ -69,7 +70,35 @@ public sealed class OwnerDiscoveryServiceTests
     }
 
     [Fact]
-    public async Task DoesNotMergeDifferentRecordsByDisplayNameAndRejectsMissingEvidenceUrl()
+    public async Task PersistsAndDeduplicatesRecordsThatOnlyHaveExternalIds()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = await AddSourceAsync(db);
+        var adapter = new FakeOwnerAdapter
+        {
+            Records = [new OwnerDiscoveryRecord(
+                "registry-contact-42", null, "ООО Владелец", "ООО Владелец",
+                null, null, "Организация", "Карточка организации", null, DateTimeOffset.UtcNow)]
+        };
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+
+        var first = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
+        var second = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
+
+        Assert.Equal(1, first.ItemsCreated);
+        Assert.Equal(1, second.ItemsUnchanged);
+        Assert.Equal(1, await db.OwnerLeads.CountAsync());
+        var evidence = await db.ContactEvidence.SingleAsync();
+        Assert.Equal("registry-contact-42", evidence.ExternalRecordId);
+        Assert.Null(evidence.EvidenceUrl);
+    }
+
+    [Fact]
+    public async Task DoesNotMergeDifferentRecordsByDisplayNameAndRejectsMissingStableIdentity()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -85,7 +114,7 @@ public sealed class OwnerDiscoveryServiceTests
         };
         var noEvidence = adapter.Records[0] with
         {
-            ExternalRecordId = "owner-3",
+            ExternalRecordId = null,
             SourceUrl = "javascript:alert(1)"
         };
         adapter.Records = [adapter.Records[0], sameName, noEvidence];
