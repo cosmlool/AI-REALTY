@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-03
-Версия документа: 1.11
-Статус: listing ingestion, canonical normalization, PropertyDiscoveryService, OwnerDiscoveryService и миграция ContactEvidence.ExternalRecordId подтверждены Windows CI
+Версия документа: 1.12
+Статус: транзакционная запись OwnerDiscovery реализована; проверка Windows CI ожидается
 
 ## Назначение
 
@@ -53,7 +53,16 @@ AI-REALTY — персональное Windows-приложение для по�
 - Добавлен OwnerDiscoveryService: запускает IOwnerDiscoveryAdapter, сохраняет Contact → OwnerLead → ContactEvidence, сохраняет заявленную роль без подтверждения, выставляет Unverified/Unchecked. Базовый сервис, тесты, DI и архитектура подтверждены Windows CI run 47170147333 (success).
 - В ContactEvidence добавлен nullable ExternalRecordId и уникальный частичный индекс (SourceId, ExternalRecordId); создана миграция 20261203200000_AddContactEvidenceExternalRecordId. Миграция также удаляет избыточный одиночный индекс SourceId, так как составной индекс покрывает его префикс. Snapshot и migration BuildTargetModel исправлены по EF-generated diff. OwnerDiscoveryService поддерживает записи только с ExternalRecordId, без URL; fallback — нормализованный HTTP(S) URL. При конфликте ID/URL запись отклоняется. Добавлены тесты external-ID-only повторного получения и уникальности идентификатора. Журнал: запись 023.
 - Финальный Windows CI run 47175129533 для commit dbee349486b7adb303af1504f74763f0c0862836 завершился success: Release build; Domain 3/3; Infrastructure 31/31; EF Core snapshot check сообщил `No changes have been made to the model since the last migration`. Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47175129533. Промежуточные CI выявили nullable/compiler ошибки, несоответствие EF snapshot и отсутствие старого индекса в initial SQL; исправления подтверждены финальным прогоном.
-- Ограничения OwnerDiscovery: транзакция на всю цепочку Contact → OwnerLead → ContactEvidence ещё не добавлена; discovery contract без пагинации и ограничен 100 результатами; OwnerLead пока не привязывается к PropertyLead по одному адресу; блокировка только внутрипроцессная.
+- OwnerDiscoveryService теперь оборачивает запись Contact → OwnerLead → ContactEvidence и итоговый статус CollectionRun в одну SQLite-транзакцию; при сбое выполняется rollback, ChangeTracker очищается, статус Failed/Cancelled записывается отдельно. Добавлен тест инъекции ошибки на сохранении evidence; Windows CI для этого изменения ожидается. Discovery contract пока без пагинации и ограничен 100 результатами; OwnerLead пока не привязывается к PropertyLead по одному адресу; блокировка только внутрипроцессная.
+
+## Единый поиск и парсер — требования пользователя
+
+- Требуется один общий универсальный парсер для всех подключаемых источников, а не отдельные парсеры с разной бизнес-логикой. Адаптеры источников получают доступные данные и приводят их к единому входному контракту; общая логика разбора, нормализации и сохранения централизована.
+- Каждый результат должен содержать исходную ссылку на объявление/страницу объекта, источник и все остальные доступные сведения. Отсутствующие значения не выдумываются.
+- Требуются расширенные комбинируемые фильтры по географии, типу объекта/сделки, цене, площади, характеристикам, источнику, контактам и достоверности.
+- Целевые каналы: Авито, Циан, Яндекс Недвижимость, i.moscow, Trade Estate, Арендатор.ру, data.mos.ru, поисковые системы, социальные сети, сайты собственников и управляющих компаний.
+- Подключение каждого канала зависит от разрешённого способа получения данных и правил источника; обход авторизации, CAPTCHA, paywall и технических ограничений запрещён.
+- Это зафиксированные требования, а не уже реализованные функции.
 
 ## Принятый технологический стек MVP
 
