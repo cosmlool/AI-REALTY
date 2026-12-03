@@ -344,3 +344,35 @@ AI-REALTY имеет два равноправных контура поиска
 
 ### Следующий шаг
 Получить итог run 47142021064. Если restore проходит — проверить Release build, все тесты и CLI-команду has-pending-model-changes. Если падает — изучить новую ошибку и исправить адресно. После успешной проверки перейти к WPF runtime smoke test и отбору разрешённых источников.
+
+
+## 2026-12-03 — Запись 009: диагностика расхождения EF Core model snapshot
+
+### Проверка перед работой
+- Повторно проверены checkpoint, журнал, архитектура, схема данных, оба ADR, инструкция сборки и фактический tree/main HEAD.
+- HEAD перед диагностическим изменением: `2fcd5328b59187db1819d3ee113cf9339d83d075`.
+- Проверен Windows CI run 47142291614 и полный job log.
+
+### Результаты CI
+- NuGet restore успешно завершился на EF Core 10.0.13.
+- Release build: успешно, 0 warnings / 0 errors.
+- Domain tests: 3/3 passed.
+- Infrastructure tests: 5 passed, 3 failed.
+- Причина: `RuntimeModel_MatchesFrozenMigrationSnapshot` обнаружил pending model changes; два migration-теста не могут выполнить `Database.MigrateAsync()` из-за `PendingModelChangesWarning`.
+- Проверка CLI snapshot была пропущена после провала тестового шага.
+- Это подтверждает, что исправление NuGet audit сработало, но прежний snapshot расходится с runtime model. Предупреждение и тест не отключаются.
+
+### Выполнено
+1. Обновлены EF Core runtime, SQLite provider, Design и локальный `dotnet-ef` до одной версии 10.0.13.
+2. Исправленные криптографические зависимости закреплены на версии 10.0.13.
+3. В CI временно добавлен диагностический шаг, который запускает `dotnet ef migrations add SnapshotProbe`, печатает сгенерированную миграцию и diff snapshot.
+4. Commit диагностического workflow: `4bfaca1193796507e73a3255a44b20c3ae045ff8`.
+5. Диагностический Windows CI run 47143432995: https://github.com/cosmlool/AI-REALTY/actions/runs/47143432995.
+
+### Текущий статус
+- Run 47143432995 на момент записи: in_progress, шаг Restore выполнялся.
+- Точный сгенерированный diff ещё не получен.
+- Не добавлять постоянную миграцию SnapshotProbe, пока не изучено её содержимое.
+
+### Следующий шаг
+Получить вывод SnapshotProbe из run 47143432995. Исправить snapshot и проверить Release build, все тесты и `dotnet ef migrations has-pending-model-changes`. После зелёного CI удалить временную диагностическую команду из workflow и зафиксировать окончательное состояние в checkpoint.
