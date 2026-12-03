@@ -215,9 +215,6 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                     b.Property<string>("EvidenceExcerpt")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("ExternalRecordId")
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("EvidenceTitle")
                         .HasColumnType("TEXT");
 
@@ -226,6 +223,9 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("EvidenceUrl")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalRecordId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Notes")
@@ -249,8 +249,6 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerLeadId");
 
                     b.HasIndex("PropertyContactId");
-
-                    b.HasIndex("SourceId");
 
                     b.HasIndex("SourceId", "ExternalRecordId")
                         .IsUnique()
