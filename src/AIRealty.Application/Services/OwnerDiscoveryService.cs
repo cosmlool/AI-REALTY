@@ -74,9 +74,9 @@ public sealed class OwnerDiscoveryService(
             var unchanged = 0;
             var rejected = 0;
             var warnings = new List<string>();
-            var batch = new Dictionary<string, (OwnerLead Lead, Contact Contact, ContactEvidence Evidence)>(
+            var batch = new Dictionary<string, TrackedOwnerEvidence>(
                 StringComparer.OrdinalIgnoreCase);
-            var newItems = new List<(OwnerLead Lead, Contact Contact, ContactEvidence Evidence)>();
+            var newItems = new List<TrackedOwnerEvidence>();
 
             foreach (var record in records)
             {
@@ -95,21 +95,19 @@ public sealed class OwnerDiscoveryService(
                 var identityKey = externalRecordId is not null
                     ? $"id:{externalRecordId}"
                     : $"url:{evidenceUrl}";
-                var hasByIdentity = batch.TryGetValue(identityKey, out var tracked);
-                var byUrl = default((OwnerLead Lead, Contact Contact, ContactEvidence Evidence));
-                var hasByUrl = evidenceUrl is not null &&
+                batch.TryGetValue(identityKey, out var tracked);
+                TrackedOwnerEvidence? byUrl = null;
+                if (evidenceUrl is not null)
                     batch.TryGetValue($"url:{evidenceUrl}", out byUrl);
-                if (hasByIdentity && hasByUrl && !ReferenceEquals(tracked.Evidence, byUrl.Evidence))
+                if (tracked is not null && byUrl is not null && !ReferenceEquals(tracked.Evidence, byUrl.Evidence))
                 {
                     rejected++;
                     warnings.Add("Owner record rejected: external ID and source URL point to different records.");
                     continue;
                 }
-                var hasTracked = hasByIdentity || hasByUrl;
-                if (!hasByIdentity && hasByUrl)
-                    tracked = byUrl;
+                tracked ??= byUrl;
 
-                if (!hasByIdentity && !hasByUrl)
+                if (tracked is null)
                 {
                     ContactEvidence? byExternalId = null;
                     ContactEvidence? byEvidenceUrl = null;
@@ -150,15 +148,10 @@ public sealed class OwnerDiscoveryService(
                             }
                             var existingContact = await db.Contacts.SingleAsync(
                                 x => x.Id == existingLead.ContactId, cancellationToken);
-                            tracked = (existingLead, existingContact, existingEvidence);
-                            batch[identityKey] = tracked;
-                            if (evidenceUrl is not null)
-                                batch[$"url:{evidenceUrl}"] = tracked;
-                            hasTracked = true;
+                            tracked = new TrackedOwnerEvidence(existingLead, existingContact, existingEvidence);
                         }
                     }
                 }
-
                 var observed = record.ObservedAtUtc == default
                     ? DateTimeOffset.UtcNow : record.ObservedAtUtc.ToUniversalTime();
                 var displayName = record.DisplayName.Trim();
@@ -168,7 +161,7 @@ public sealed class OwnerDiscoveryService(
                 var claimedRole = string.IsNullOrWhiteSpace(record.ClaimedRole)
                     ? "Unknown" : record.ClaimedRole.Trim();
 
-                if (hasTracked)
+                if (tracked is not null)
                 {
                     batch[identityKey] = tracked;
                     if (evidenceUrl is not null)
@@ -256,10 +249,11 @@ public sealed class OwnerDiscoveryService(
                 };
 
                 db.Contacts.Add(contact);
-                newItems.Add((lead, contact, evidence));
-                batch[identityKey] = (lead, contact, evidence);
+                var newTracked = new TrackedOwnerEvidence(lead, contact, evidence);
+                newItems.Add(newTracked);
+                batch[identityKey] = newTracked;
                 if (evidenceUrl is not null)
-                    batch[$"url:{evidenceUrl}"] = (lead, contact, evidence);
+                    batch[$"url:{evidenceUrl}"] = newTracked;
                 created++;
             }
 
@@ -308,6 +302,8 @@ public sealed class OwnerDiscoveryService(
             return new DiscoveryExecutionResult(run.Id, run.Status, run.ItemsReceived, 0, 0, 0, 0, []);
         }
     }
+
+    private sealed record TrackedOwnerEvidence(OwnerLead Lead, Contact Contact, ContactEvidence Evidence);
 
     private static string? Clean(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
