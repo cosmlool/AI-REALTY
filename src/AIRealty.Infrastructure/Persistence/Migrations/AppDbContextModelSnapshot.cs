@@ -215,6 +215,9 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                     b.Property<string>("EvidenceExcerpt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ExternalRecordId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("EvidenceTitle")
                         .HasColumnType("TEXT");
 
@@ -248,6 +251,10 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                     b.HasIndex("PropertyContactId");
 
                     b.HasIndex("SourceId");
+
+                    b.HasIndex("SourceId", "ExternalRecordId")
+                        .IsUnique()
+                        .HasFilter("ExternalRecordId IS NOT NULL");
 
                     b.ToTable("ContactEvidence", t =>
                         {
