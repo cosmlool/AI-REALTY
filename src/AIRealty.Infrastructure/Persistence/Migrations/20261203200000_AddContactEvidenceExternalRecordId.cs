@@ -10,6 +10,10 @@ public sealed partial class AddContactEvidenceExternalRecordId : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.DropIndex(
+            name: "IX_ContactEvidence_SourceId",
+            table: "ContactEvidence");
+
         migrationBuilder.AddColumn<string>(
             name: "ExternalRecordId",
             table: "ContactEvidence",
@@ -33,5 +37,10 @@ public sealed partial class AddContactEvidenceExternalRecordId : Migration
         migrationBuilder.DropColumn(
             name: "ExternalRecordId",
             table: "ContactEvidence");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_ContactEvidence_SourceId",
+            table: "ContactEvidence",
+            column: "SourceId");
     }
 }
