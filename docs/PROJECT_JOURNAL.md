@@ -310,3 +310,37 @@ AI-REALTY имеет два равноправных контура поиска
 
 ### Следующий шаг
 Получить и проверить результат Windows CI с проверкой model snapshot. Затем провести WPF runtime smoke test на Windows и начать оценку первых разрешённых источников для двух контуров поиска.
+
+
+## 2026-12-03 — Запись 008: устранение уязвимых транзитивных криптографических пакетов
+
+### Проверка перед работой
+- Повторно прочитаны актуальные контрольная точка, журнал, архитектура, модель данных, ADR-001, ADR-002 и инструкция сборки.
+- Проверен актуальный main HEAD перед исправлением: `86f181a1c125f6746726aa3d43b39c1815b12c44`.
+- Проверены GitHub Actions run 47141269694 и его job logs.
+
+### Причина сбоя
+- Restore завершился ошибкой NU1902/NU1903: NuGet Audit обнаружил уязвимые транзитивные версии `System.Security.Cryptography.Pkcs 9.0.0` и `System.Security.Cryptography.Xml 9.0.0`.
+- До Build, Test и проверки EF snapshot workflow не дошёл. Это не ошибка snapshot; snapshot пока не проверен.
+- По опубликованным Microsoft/GitHub advisory исправленные версии .NET 10: Pkcs 10.0.13 и Xml 10.0.10.
+
+### Выполнено
+1. В Directory.Packages.props добавлены централизованные версии `System.Security.Cryptography.Pkcs 10.0.13` и `System.Security.Cryptography.Xml 10.0.10`.
+2. В AIRealty.Infrastructure.csproj добавлены прямые PackageReference, чтобы NuGet разрешал исправленные версии вместо уязвимых транзитивных.
+3. Изменения отправлены в main:
+   - Directory.Packages.props: commit `1d02c6f7c3cd7836046a2cdb05297e032bb3fbc9`.
+   - AIRealty.Infrastructure.csproj: commit `9f5c65dfffb8bae92e2e5b19d8a59d65bafad4ed`.
+4. Для исправленного состояния запущен Windows CI run 47142021064: https://github.com/cosmlool/AI-REALTY/actions/runs/47142021064.
+
+### Проверка
+- Последний опрошенный статус run 47142021064: in_progress; выполнялся шаг Restore. Итог restore/build/test/EF snapshot ещё не получен.
+- Локально запустить .NET SDK в текущей среде нельзя.
+- Не заявлять, что проблема окончательно устранена, пока повторный NuGet restore не пройдёт.
+
+### Не сделано
+- Не подтверждён model snapshot.
+- Не выполнен WPF runtime smoke test на Windows.
+- Не реализованы реальные источники данных, scheduler/orchestration, полноценные WPF страницы, карта и AI provider.
+
+### Следующий шаг
+Получить итог run 47142021064. Если restore проходит — проверить Release build, все тесты и CLI-команду has-pending-model-changes. Если падает — изучить новую ошибку и исправить адресно. После успешной проверки перейти к WPF runtime smoke test и отбору разрешённых источников.
