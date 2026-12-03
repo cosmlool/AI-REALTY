@@ -619,3 +619,40 @@ AI-REALTY имеет два равноправных контура поиска
 ### Следующий шаг
 - Получить итог CI. При успехе усилить атомарность страницы/cursor и покрыть конфликты идентификаторов.
 - Затем спроектировать direct discovery orchestrator для PropertyLead, OwnerLead, PropertyContact и ContactEvidence. Сохранять роль и происхождение каждого контакта; не трактовать компанию по адресу как доказанного собственника.
+
+
+## 2026-12-03 — Запись 021: первый orchestrator прямого обнаружения объектов
+
+### Проверка перед работой
+- Подтверждены успешные Windows CI runs 47157879352 (код/тесты), 47157947442 (журнал) и 47157959405 (контрольная точка).
+- Все три run завершились completed / success.
+- Повторно прочитаны checkpoint, журнал, архитектура, модель данных, контракты discovery adapters, сущности PropertyLead/OwnerLead/PropertyContact/ContactEvidence и AppDbContext.
+
+### Выполнено
+1. Добавлен IPropertyDiscoveryService и PropertyDiscoveryService.
+2. Сервис разрешает IPropertyDiscoveryAdapter по Source.Code, создаёт CollectionRun, передаёт конфигурацию и поисковую фразу, обрабатывает один набор до 100 записей.
+3. PropertyDiscoveryRecord сохраняется как PropertyLead, а не как подтверждённый Property.
+4. Повторные записи сопоставляются по ExternalRecordId или нормализованному HTTP(S) URL; изменения обновляют существующий lead.
+5. Проверяются стабильный идентификатор, площадь и координаты; сохраняются source URL и raw JSON.
+6. Добавлены статусы CollectionRun для Completed/CompletedWithWarnings/Failed/Cancelled и внутрипроцессная блокировка запуска по SourceId.
+7. Сервис зарегистрирован в DI; добавлены SQLite integration tests на сохранение неподтверждённого PropertyLead и повторное обновление по ExternalRecordId.
+8. Обновлена архитектура MVP.
+
+### Ограничения
+- Текущий PropertyDiscoveryRequest/Record не имеет continuation cursor/next cursor; поэтому реализована одна выборка до 100 записей, а не полная пагинация.
+- Блокировка внутрипроцессная; межпроцессная lease не реализована.
+- Сохранение выполняется одним SaveChanges после обработки результата, но запись CollectionRun=Running фиксируется отдельно до вызова адаптера.
+- OwnerDiscovery orchestration, создание OwnerLead/Contact/ContactEvidence и проверка контактов ещё не реализованы. До следующего шага необходимо утвердить устойчивый ключ идемпотентности evidence и не объединять людей только по имени.
+- Никакой PropertyLead не переводится автоматически в Property; это остаётся отдельной проверкой/подтверждением.
+
+### Проверка
+- Код: commit b4065ec98a146965c1dc53e8cf6c57462e704471.
+- DI: commit c19d42bb216ae0af7cb24e3f3a35f7652d16a320.
+- Тесты: commit 29bf914b987aed9ddadf002c6327ca68d7bbba28.
+- Архитектурная документация обновлена отдельным коммитом.
+- Windows CI для новых изменений ожидается; до его success этап не считать подтверждённым.
+
+### Следующий шаг
+1. Получить итог CI и исправить возможные ошибки.
+2. Добавить owner discovery orchestrator с обязательной записью OwnerLead и ContactEvidence, используя URL/внешний ID источника как ключ повторного получения; сохранять VerificationStatus=Unverified/Unchecked.
+3. После этого усилить атомарность/межпроцессную блокировку и вернуться к реальному источнику только после проверки разрешённого доступа и актуальных условий.
