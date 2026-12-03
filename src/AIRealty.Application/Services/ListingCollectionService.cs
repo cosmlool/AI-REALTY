@@ -1,0 +1,243 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using AIRealty.Application.Abstractions;
+using AIRealty.Application.Contracts;
+using AIRealty.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace AIRealty.Application.Services;
+
+public interface IListingCollectionService
+{
+    Task<CollectionExecutionResult> CollectNextPageAsync(long sourceId, CancellationToken cancellationToken);
+}
+
+public sealed record CollectionExecutionResult(
+    long CollectionRunId,
+    string Status,
+    int ItemsReceived,
+    int ItemsCreated,
+    int ItemsUpdated,
+    int ItemsUnchanged,
+    int ItemsRejected,
+    bool HasMore,
+    string? ContinuationCursor,
+    IReadOnlyList<string> Warnings);
+
+/// <summary>Fetches and persists one page from a listing source. Scheduling remains a separate concern.</summary>
+public sealed class ListingCollectionService(
+    IAppDbContext db,
+    ISourceAdapterCatalog catalog) : IListingCollectionService
+{
+    private static readonly ConcurrentDictionary<long, SemaphoreSlim> SourceLocks = new();
+
+    public async Task<CollectionExecutionResult> CollectNextPageAsync(
+        long sourceId,
+        CancellationToken cancellationToken)
+    {
+        var gate = SourceLocks.GetOrAdd(sourceId, static _ => new SemaphoreSlim(1, 1));
+        if (!await gate.WaitAsync(0, cancellationToken))
+            throw new InvalidOperationException($"A collection run for source {sourceId} is already active.");
+
+        try
+        {
+            return await CollectPageCoreAsync(sourceId, cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<CollectionExecutionResult> CollectPageCoreAsync(
+        long sourceId,
+        CancellationToken cancellationToken)
+    {
+        var source = await db.Sources.SingleOrDefaultAsync(x => x.Id == sourceId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Source {sourceId} was not found.");
+
+        var run = new CollectionRun
+        {
+            SourceId = source.Id,
+            StartedUtc = DateTimeOffset.UtcNow,
+            Status = "Running"
+        };
+        db.CollectionRuns.Add(run);
+        source.LastAttemptUtc = run.StartedUtc;
+        await db.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            if (!source.IsEnabled)
+                throw new InvalidOperationException($"Source '{source.Code}' is disabled.");
+            if (!catalog.TryGetListingAdapter(source.Code, out var adapter) || adapter is null)
+                throw new InvalidOperationException($"No listing adapter is registered for source '{source.Code}'.");
+
+            var batch = await adapter.FetchAsync(
+                new SourceFetchRequest(
+                    source.Id,
+                    source.ConfigurationJson,
+                    source.Cursor,
+                    source.LastSuccessUtc,
+                    100),
+                cancellationToken);
+
+            var created = 0;
+            var updated = 0;
+            var unchanged = 0;
+            var rejected = 0;
+
+            foreach (var record in batch.Records)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var normalizedUrl = NormalizeUrl(record.SourceUrl);
+                if (string.IsNullOrWhiteSpace(record.ExternalId) && normalizedUrl is null)
+                {
+                    rejected++;
+                    continue;
+                }
+
+                var existing = !string.IsNullOrWhiteSpace(record.ExternalId)
+                    ? await db.Listings.SingleOrDefaultAsync(
+                        x => x.SourceId == source.Id && x.ExternalId == record.ExternalId,
+                        cancellationToken)
+                    : null;
+
+                existing ??= normalizedUrl is null
+                    ? null
+                    : await db.Listings.SingleOrDefaultAsync(
+                        x => x.SourceId == source.Id && x.NormalizedUrl == normalizedUrl,
+                        cancellationToken);
+
+                var observedUtc = record.ObservedAtUtc == default
+                    ? DateTimeOffset.UtcNow
+                    : record.ObservedAtUtc.ToUniversalTime();
+                var hash = ComputeHash(record.RawJson, record.ExternalId, normalizedUrl);
+
+                if (existing is null)
+                {
+                    var listing = new Listing
+                    {
+                        SourceId = source.Id,
+                        ExternalId = record.ExternalId?.Trim(),
+                        SourceUrl = record.SourceUrl,
+                        NormalizedUrl = normalizedUrl,
+                        RawPayloadJson = record.RawJson,
+                        ContentHash = hash,
+                        PublishedUtc = record.PublishedAtUtc,
+                        SourceUpdatedUtc = record.SourceUpdatedAtUtc,
+                        FirstSeenUtc = observedUtc,
+                        LastSeenUtc = observedUtc,
+                        CreatedUtc = observedUtc,
+                        UpdatedUtc = observedUtc
+                    };
+                    db.Listings.Add(listing);
+                    await db.SaveChangesAsync(cancellationToken);
+                    db.ListingSnapshots.Add(CreateSnapshot(listing, run.Id, observedUtc));
+                    created++;
+                }
+                else
+                {
+                    existing.LastSeenUtc = observedUtc;
+                    if (!string.Equals(existing.ContentHash, hash, StringComparison.Ordinal))
+                    {
+                        existing.SourceUrl = record.SourceUrl;
+                        existing.RawPayloadJson = record.RawJson;
+                        existing.ContentHash = hash;
+                        existing.PublishedUtc = record.PublishedAtUtc ?? existing.PublishedUtc;
+                        existing.SourceUpdatedUtc = record.SourceUpdatedAtUtc ?? existing.SourceUpdatedUtc;
+                        existing.UpdatedUtc = observedUtc;
+                        db.ListingSnapshots.Add(CreateSnapshot(existing, run.Id, observedUtc));
+                        updated++;
+                    }
+                    else
+                    {
+                        unchanged++;
+                    }
+                }
+            }
+
+            run.ItemsReceived = batch.Records.Count;
+            run.ItemsCreated = created;
+            run.ItemsUpdated = updated;
+            run.ItemsUnchanged = unchanged;
+            run.ItemsRejected = rejected;
+            run.ContinuationCursor = batch.NextCursor;
+            run.Status = batch.Warnings.Count > 0 ? "CompletedWithWarnings" : "Completed";
+            run.CompletedUtc = DateTimeOffset.UtcNow;
+            source.Cursor = batch.NextCursor;
+            source.LastSuccessUtc = run.CompletedUtc;
+            source.UpdatedUtc = run.CompletedUtc.Value;
+            await db.SaveChangesAsync(cancellationToken);
+
+            return new CollectionExecutionResult(
+                run.Id, run.Status, run.ItemsReceived, created, updated, unchanged, rejected,
+                batch.HasMore, batch.NextCursor, batch.Warnings);
+        }
+        catch (OperationCanceledException)
+        {
+            run.Status = "Cancelled";
+            run.CompletedUtc = DateTimeOffset.UtcNow;
+            run.ErrorSummary = "Collection was cancelled.";
+            await db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            run.Status = "Failed";
+            run.CompletedUtc = DateTimeOffset.UtcNow;
+            run.ErrorSummary = Truncate(exception.Message, 1000);
+            await db.SaveChangesAsync(CancellationToken.None);
+            return new CollectionExecutionResult(
+                run.Id, run.Status, run.ItemsReceived, run.ItemsCreated, run.ItemsUpdated,
+                run.ItemsUnchanged, run.ItemsRejected, false, source.Cursor, Array.Empty<string>());
+        }
+    }
+
+    private static ListingSnapshot CreateSnapshot(Listing listing, long runId, DateTimeOffset observedUtc) =>
+        new()
+        {
+            ListingId = listing.Id,
+            CollectionRunId = runId,
+            ObservedUtc = observedUtc,
+            ListingStatus = listing.ListingStatus,
+            PriceMinor = listing.PriceMinor,
+            CurrencyCode = listing.CurrencyCode,
+            PricePeriod = listing.PricePeriod,
+            AreaHundredthsSqm = listing.AreaHundredthsSqm,
+            Title = listing.Title,
+            Description = listing.Description,
+            AddressText = listing.AddressText,
+            ContentHash = listing.ContentHash,
+            SnapshotJson = listing.RawPayloadJson
+        };
+
+    private static string? NormalizeUrl(string? value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            return null;
+
+        var builder = new UriBuilder(uri)
+        {
+            Host = uri.Host.ToLowerInvariant(),
+            Fragment = string.Empty
+        };
+        if ((uri.Scheme == Uri.UriSchemeHttp && uri.Port == 80) ||
+            (uri.Scheme == Uri.UriSchemeHttps && uri.Port == 443))
+            builder.Port = -1;
+
+        var normalized = builder.Uri.AbsoluteUri;
+        return normalized.EndsWith('/') && builder.Path != "/" ? normalized.TrimEnd('/') : normalized;
+    }
+
+    private static string ComputeHash(string? rawJson, string? externalId, string? normalizedUrl)
+    {
+        var payload = rawJson ?? $"{externalId?.Trim()}|{normalizedUrl}";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
+    }
+
+    private static string Truncate(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength];
+}
