@@ -21,6 +21,12 @@ public sealed record RawListingRecord(
     DateTimeOffset? PublishedAtUtc,
     DateTimeOffset? SourceUpdatedAtUtc);
 
+public sealed record DiscoveryPage<T>(
+    IReadOnlyList<T> Records,
+    string? NextCursor,
+    bool HasMore,
+    IReadOnlyList<string> Warnings);
+
 public sealed record PropertyDiscoveryRequest(
     long SourceId,
     string? ConfigurationJson,
