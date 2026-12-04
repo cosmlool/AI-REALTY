@@ -58,6 +58,47 @@ public sealed class DealRequestWorkspaceServiceTests
     }
 
     [Fact]
+    public async Task CreatesMultipleIncludeAndExcludeLocationZones()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        var client = new AIRealty.Domain.Entities.Contact
+        {
+            DisplayName = "Клиент",
+            ContactType = "Company",
+            CreatedUtc = now,
+            UpdatedUtc = now
+        };
+        db.Contacts.Add(client);
+        await db.SaveChangesAsync();
+
+        var service = new DealRequestWorkspaceService(db);
+        var requestId = await service.CreateRequestAsync(new DealRequestCreateInput(
+            client.Id, "Офис Москва и Химки", "Rent", "Office",
+            null, null, "RUB", "Month", null, null, null,
+            null, null, null, null, null,
+            [
+                new DealRequestLocationInput("Include", "Москва", "Москва", null, null),
+                new DealRequestLocationInput("Include", "Московская область", "Химки", null, null),
+                new DealRequestLocationInput("Exclude", null, null, "ЦАО", null)
+            ]));
+
+        var locations = await db.DealRequestLocations
+            .Where(x => x.DealRequestId == requestId)
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+        Assert.Equal(3, locations.Count);
+        Assert.Equal(new[] { "Include", "Include", "Exclude" }, locations.Select(x => x.MatchMode));
+        Assert.Equal("Химки", locations[1].City);
+    }
+
+    [Fact]
     public async Task RejectsInvalidBudgetAndAreaRanges()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
