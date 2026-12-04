@@ -241,8 +241,6 @@ public sealed class ListingCollectionService(
             throw new InvalidOperationException("The listing adapter returned more than the requested page size.");
         if (batch.HasMore && string.IsNullOrWhiteSpace(batch.NextCursor))
             throw new InvalidOperationException("A listing page marked HasMore must provide a continuation cursor.");
-        if (!batch.HasMore && batch.NextCursor is not null)
-            throw new InvalidOperationException("A final listing page must not provide a continuation cursor.");
         if (batch.HasMore && string.Equals(batch.NextCursor, currentCursor, StringComparison.Ordinal))
             throw new InvalidOperationException("The listing continuation cursor did not advance.");
     }
