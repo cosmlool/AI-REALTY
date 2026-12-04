@@ -1,0 +1,273 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using AIRealty.Application.Contracts;
+using AIRealty.Application.Services;
+
+namespace AIRealty.Desktop;
+
+public partial class DealRequestsWindow : Window
+{
+    private readonly IDealRequestWorkspaceService _workspaceService;
+    private readonly IDealRequestMatchingService _matchingService;
+
+    public DealRequestsWindow(
+        IDealRequestWorkspaceService workspaceService,
+        IDealRequestMatchingService matchingService)
+    {
+        _workspaceService = workspaceService;
+        _matchingService = matchingService;
+        InitializeComponent();
+        Loaded += Window_Loaded;
+    }
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        await RefreshClientsAsync();
+        await RefreshRequestsAsync();
+    }
+
+    private async Task RefreshClientsAsync(long? selectId = null)
+    {
+        var clients = await _workspaceService.GetClientsAsync();
+        ClientComboBox.ItemsSource = clients;
+        ClientComboBox.SelectedItem = selectId.HasValue
+            ? clients.FirstOrDefault(x => x.Id == selectId.Value)
+            : clients.FirstOrDefault();
+    }
+
+    private async Task RefreshRequestsAsync()
+    {
+        var requests = await _workspaceService.GetRequestsAsync();
+        RequestsDataGrid.ItemsSource = requests.Select(x => new RequestGridRow(
+            x.Id,
+            x.Title,
+            string.IsNullOrWhiteSpace(x.CompanyName) ? x.ClientName : $"{x.ClientName} · {x.CompanyName}",
+            DealTypeDisplay(x.DealType),
+            PropertyTypeDisplay(x.PropertyType),
+            x.Status)).ToList();
+        WorkspaceStatusTextBlock.Text = $"Заявок: {requests.Count}";
+    }
+
+    private async void AddClientButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new QuickContactWindow { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.CreatedContact is null)
+            return;
+
+        try
+        {
+            var client = await _workspaceService.CreateClientAsync(dialog.CreatedContact);
+            await RefreshClientsAsync(client.Id);
+            WorkspaceStatusTextBlock.Text = "Клиент добавлен";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось сохранить клиента: {exception.Message}", "AI-REALTY",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void CreateRequestButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (ClientComboBox.SelectedItem is not ClientOption client)
+                throw new FormatException("Сначала выберите или добавьте клиента.");
+
+            var budgetMin = ParseScaled(BudgetMinTextBox.Text, "Минимальный бюджет");
+            var budgetMax = ParseScaled(BudgetMaxTextBox.Text, "Максимальный бюджет");
+            var areaMin = ParseScaled(AreaMinTextBox.Text, "Минимальная площадь");
+            var areaMax = ParseScaled(AreaMaxTextBox.Text, "Максимальная площадь");
+            ValidateRange(budgetMin, budgetMax, "Бюджет");
+            ValidateRange(areaMin, areaMax, "Площадь");
+
+            var requestId = await _workspaceService.CreateRequestAsync(new DealRequestCreateInput(
+                client.Id,
+                RequestTitleTextBox.Text,
+                GetComboValue(RequestDealTypeComboBox) ?? "Rent",
+                GetComboValue(RequestPropertyTypeComboBox),
+                budgetMin,
+                budgetMax,
+                "RUB",
+                GetComboValue(PricePeriodComboBox) ?? "Month",
+                areaMin,
+                areaMax,
+                EmptyToNull(RequirementsTextBox.Text),
+                GetComboValue(LocationModeComboBox) ?? "Include",
+                EmptyToNull(RequestRegionTextBox.Text),
+                EmptyToNull(RequestCityTextBox.Text),
+                EmptyToNull(RequestDistrictTextBox.Text),
+                EmptyToNull(RequestAddressTextBox.Text)));
+
+            await RefreshRequestsAsync();
+            RequestsDataGrid.SelectedItem = RequestsDataGrid.Items
+                .Cast<RequestGridRow>().FirstOrDefault(x => x.Id == requestId);
+            WorkspaceStatusTextBlock.Text = $"Заявка #{requestId} создана";
+            MatchSummaryTextBlock.Text = "Заявка создана. Нажмите «Подобрать объекты».";
+            MatchesDataGrid.ItemsSource = null;
+        }
+        catch (FormatException exception)
+        {
+            MessageBox.Show(exception.Message, "Проверьте поля заявки",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось создать заявку: {exception.Message}", "AI-REALTY",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void RefreshRequestsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await RefreshRequestsAsync();
+            WorkspaceStatusTextBlock.Text = "Список обновлён";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось загрузить заявки: {exception.Message}", "AI-REALTY",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void MatchButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RequestsDataGrid.SelectedItem is not RequestGridRow request)
+        {
+            MessageBox.Show("Выберите заявку в списке.", "Подбор объектов",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            WorkspaceStatusTextBlock.Text = "Подбираем объекты…";
+            MatchesDataGrid.IsEnabled = false;
+            var result = await _matchingService.MatchAsync(request.Id,
+                new DealRequestMatchFilter { Page = 1, PageSize = 100 });
+
+            MatchesDataGrid.ItemsSource = result.Items.Select(x => new MatchGridRow(
+                x.Score,
+                x.ResultKind == "Listing" ? "Объявление" : "Объект · не подтверждён",
+                x.Title ?? "Без названия",
+                x.SourceName,
+                string.Join(" / ", new[] { x.City, x.District }.Where(v => !string.IsNullOrWhiteSpace(v))),
+                FormatPrice(x.PriceMinor, x.CurrencyCode, x.PricePeriod),
+                x.AreaHundredthsSqm.HasValue
+                    ? $"{(x.AreaHundredthsSqm.Value / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))} м²"
+                    : "—",
+                x.MatchReasons.Count == 0 ? "—" : string.Join("; ", x.MatchReasons),
+                x.MissingCriteria.Count == 0 ? "—" : string.Join("; ", x.MissingCriteria),
+                x.SourceUrl ?? "—")).ToList();
+
+            MatchSummaryTextBlock.Text =
+                $"Заявка «{request.Title}»: найдено {result.TotalCount}. Показано: {result.Items.Count}.";
+            WorkspaceStatusTextBlock.Text = "Подбор завершён";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось подобрать объекты: {exception.Message}", "AI-REALTY",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            WorkspaceStatusTextBlock.Text = "Ошибка подбора";
+        }
+        finally
+        {
+            MatchesDataGrid.IsEnabled = true;
+        }
+    }
+
+    private static long? ParseScaled(string? value, string fieldName)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        var styles = NumberStyles.Number;
+        var culture = CultureInfo.GetCultureInfo("ru-RU");
+        var parsed = decimal.TryParse(value, styles, culture, out var result) ||
+                     decimal.TryParse(value, styles, CultureInfo.InvariantCulture, out result);
+        if (!parsed || result < 0)
+            throw new FormatException($"{fieldName}: введите неотрицательное число.");
+
+        var scaled = decimal.Round(result * 100m, 0, MidpointRounding.AwayFromZero);
+        if (scaled > long.MaxValue)
+            throw new FormatException($"{fieldName}: значение слишком большое.");
+
+        return (long)scaled;
+    }
+
+    private static void ValidateRange(long? minimum, long? maximum, string fieldName)
+    {
+        if (minimum.HasValue && maximum.HasValue && minimum.Value > maximum.Value)
+            throw new FormatException($"{fieldName}: значение «от» не может быть больше значения «до».");
+    }
+
+    private static string? GetComboValue(ComboBox comboBox)
+    {
+        if (comboBox.SelectedItem is ComboBoxItem item)
+            return EmptyToNull(item.Tag?.ToString() ?? item.Content?.ToString());
+
+        return EmptyToNull(comboBox.Text);
+    }
+
+    private static string? EmptyToNull(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string DealTypeDisplay(string value) => value switch
+    {
+        "Rent" or "Lease" => "Аренда",
+        "Sale" => "Продажа",
+        _ => value
+    };
+
+    private static string PropertyTypeDisplay(string? value) => value switch
+    {
+        "Office" => "Офис",
+        "Retail" => "Торговое",
+        "Warehouse" => "Склад",
+        "BusinessCenter" => "Бизнес-центр",
+        "Land" => "Участок",
+        null or "" => "Любой",
+        _ => value
+    };
+
+    private static string FormatPrice(long? priceMinor, string? currency, string? period)
+    {
+        if (!priceMinor.HasValue)
+            return "—";
+
+        var price = (priceMinor.Value / 100m).ToString("N0", CultureInfo.GetCultureInfo("ru-RU"));
+        var suffix = period switch
+        {
+            "Month" => " / мес.",
+            "Total" => " / всего",
+            _ => string.Empty
+        };
+        return $"{price} {currency ?? "валюта не указана"}{suffix}";
+    }
+
+    private sealed record RequestGridRow(
+        long Id,
+        string Title,
+        string ClientName,
+        string DealTypeDisplay,
+        string PropertyTypeDisplay,
+        string Status);
+
+    private sealed record MatchGridRow(
+        int Score,
+        string KindDisplay,
+        string Title,
+        string SourceName,
+        string LocationDisplay,
+        string PriceDisplay,
+        string AreaDisplay,
+        string ReasonsDisplay,
+        string MissingDisplay,
+        string SourceUrl)
+    {
+        public string ScoreDisplay => $"{Score}/1000";
+    }
+}
