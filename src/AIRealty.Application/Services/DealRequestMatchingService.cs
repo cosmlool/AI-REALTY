@@ -75,9 +75,31 @@ public sealed class DealRequestMatchingService(IAppDbContext db) : IDealRequestM
             .Where(match => match is not null)
             .Select(match => match!)
             .Where(match => match.Score >= Math.Clamp(filter.MinimumScore, 0, 1000))
-            .OrderByDescending(match => match.Score)
-            .ThenBy(match => match.ResultKind, StringComparer.Ordinal)
-            .ThenBy(match => match.RecordId)
+            .Where(match => string.IsNullOrWhiteSpace(filter.SourceName) ||
+                            match.SourceName.Contains(filter.SourceName.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Where(match => string.IsNullOrWhiteSpace(filter.ResultKind) ||
+                            Same(match.ResultKind, filter.ResultKind))
+            .ToList();
+
+        IOrderedEnumerable<DealRequestMatchResult> ordered = filter.SortBy switch
+        {
+            "PriceAscending" => matches.OrderBy(x => !x.PriceMinor.HasValue)
+                .ThenBy(x => x.PriceMinor),
+            "PriceDescending" => matches.OrderBy(x => !x.PriceMinor.HasValue)
+                .ThenByDescending(x => x.PriceMinor),
+            "AreaAscending" => matches.OrderBy(x => !x.AreaHundredthsSqm.HasValue)
+                .ThenBy(x => x.AreaHundredthsSqm),
+            "AreaDescending" => matches.OrderBy(x => !x.AreaHundredthsSqm.HasValue)
+                .ThenByDescending(x => x.AreaHundredthsSqm),
+            "Source" => matches.OrderBy(x => x.SourceName, StringComparer.CurrentCultureIgnoreCase),
+            "Title" => matches.OrderBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase),
+            _ => matches.OrderByDescending(x => x.Score)
+        };
+
+        matches = ordered
+            .ThenByDescending(x => x.Score)
+            .ThenBy(x => x.ResultKind, StringComparer.Ordinal)
+            .ThenBy(x => x.RecordId)
             .ToList();
 
         var totalCount = matches.Count;
