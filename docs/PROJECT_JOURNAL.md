@@ -1108,3 +1108,14 @@ AI-REALTY имеет два равноправных контура поиска
 - Добавлен SQLite integration test для объявления с ценой, но неизвестной валютой/периодом.
 - Исправление сервиса: `13e998d6ebea6f9ff42ead43bab2d32f9f7499cc`; тест: `cab237ada47066af1b2b52c352fd53a3dc7285df`.
 - Актуальный CI run `47377719767` на коммите `cab237ada47066af1b2b52c352fd53a3dc7285df` выполняется.
+
+
+### Итоговая проверка этапа 024
+- Последний Windows CI run `47377719767` для HEAD `cab237ada47066af1b2b52c352fd53a3dc7285df` завершился success.
+- Restore — success.
+- Release Build — success, 0 warnings / 0 errors.
+- Domain tests: 3/3; Infrastructure tests: 48/48; всего 51/51.
+- Verify EF Core model snapshot — success: `No changes have been made to the model since the last migration`.
+- Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47377719767.
+- Этап 024 (детерминированный Application matching service + SQLite integration tests) закрыт.
+- UI заявок и экран результатов сопоставления остаются следующим этапом; сервис пока вызывается программно и не подключён к WPF.
