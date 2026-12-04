@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Collections.ObjectModel;
 using AIRealty.Application.Contracts;
 using AIRealty.Application.Services;
 
@@ -10,14 +12,19 @@ public partial class DealRequestsWindow : Window
 {
     private readonly IDealRequestWorkspaceService _workspaceService;
     private readonly IDealRequestMatchingService _matchingService;
+    private readonly IPropertyRecordDetailsService _detailsService;
+    private readonly ObservableCollection<LocationDraft> _locationZones = [];
 
     public DealRequestsWindow(
         IDealRequestWorkspaceService workspaceService,
-        IDealRequestMatchingService matchingService)
+        IDealRequestMatchingService matchingService,
+        IPropertyRecordDetailsService detailsService)
     {
         _workspaceService = workspaceService;
         _matchingService = matchingService;
+        _detailsService = detailsService;
         InitializeComponent();
+        LocationZonesListBox.ItemsSource = _locationZones;
         Loaded += Window_Loaded;
     }
 
@@ -68,6 +75,34 @@ public partial class DealRequestsWindow : Window
         }
     }
 
+    private void AddLocationButton_Click(object sender, RoutedEventArgs e)
+    {
+        var region = EmptyToNull(RequestRegionTextBox.Text);
+        var city = EmptyToNull(RequestCityTextBox.Text);
+        var district = EmptyToNull(RequestDistrictTextBox.Text);
+        var address = EmptyToNull(RequestAddressTextBox.Text);
+        if (region is null && city is null && district is null && address is null)
+        {
+            MessageBox.Show("Укажите хотя бы один географический критерий.", "Геозона",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        _locationZones.Add(new LocationDraft(
+            GetComboValue(LocationModeComboBox) ?? "Include",
+            region, city, district, address));
+        RequestCityTextBox.Clear();
+        RequestDistrictTextBox.Clear();
+        RequestAddressTextBox.Clear();
+        LocationZonesListBox.SelectedIndex = _locationZones.Count - 1;
+    }
+
+    private void RemoveLocationButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (LocationZonesListBox.SelectedItem is LocationDraft selected)
+            _locationZones.Remove(selected);
+    }
+
     private async void CreateRequestButton_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -95,16 +130,18 @@ public partial class DealRequestsWindow : Window
                 areaMax,
                 EmptyToNull(RequirementsTextBox.Text),
                 GetComboValue(LocationModeComboBox) ?? "Include",
-                EmptyToNull(RequestRegionTextBox.Text),
-                EmptyToNull(RequestCityTextBox.Text),
-                EmptyToNull(RequestDistrictTextBox.Text),
-                EmptyToNull(RequestAddressTextBox.Text)));
+                _locationZones.Count > 0 ? null : EmptyToNull(RequestRegionTextBox.Text),
+                _locationZones.Count > 0 ? null : EmptyToNull(RequestCityTextBox.Text),
+                _locationZones.Count > 0 ? null : EmptyToNull(RequestDistrictTextBox.Text),
+                _locationZones.Count > 0 ? null : EmptyToNull(RequestAddressTextBox.Text),
+                _locationZones.Select(x => new DealRequestLocationInput(
+                    x.MatchMode, x.Region, x.City, x.District, x.AddressText)).ToList()));
 
             await RefreshRequestsAsync();
             RequestsDataGrid.SelectedItem = RequestsDataGrid.Items
                 .Cast<RequestGridRow>().FirstOrDefault(x => x.Id == requestId);
             WorkspaceStatusTextBlock.Text = $"Заявка #{requestId} создана";
-            MatchSummaryTextBlock.Text = "Заявка создана. Нажмите «Подобрать объекты».";
+            MatchSummaryTextBlock.Text = "Заявка создана. Нажмите «Подобрать объекты».";\n            _locationZones.Clear();
             MatchesDataGrid.ItemsSource = null;
         }
         catch (FormatException exception)
@@ -146,10 +183,21 @@ public partial class DealRequestsWindow : Window
         {
             WorkspaceStatusTextBlock.Text = "Подбираем объекты…";
             MatchesDataGrid.IsEnabled = false;
+            var minimumScore = ParseInteger(MinimumScoreTextBox.Text, "Минимальный балл", 0, 1000);
             var result = await _matchingService.MatchAsync(request.Id,
-                new DealRequestMatchFilter { Page = 1, PageSize = 100 });
+                new DealRequestMatchFilter
+                {
+                    Page = 1,
+                    PageSize = 100,
+                    MinimumScore = minimumScore,
+                    SourceName = EmptyToNull(SourceFilterTextBox.Text),
+                    ResultKind = GetComboValue(ResultKindFilterComboBox),
+                    SortBy = GetComboValue(SortByComboBox) ?? "Score"
+                });
 
             MatchesDataGrid.ItemsSource = result.Items.Select(x => new MatchGridRow(
+                x.ResultKind,
+                x.RecordId,
                 x.Score,
                 x.ResultKind == "Listing" ? "Объявление" : "Объект · не подтверждён",
                 x.Title ?? "Без названия",
@@ -161,7 +209,7 @@ public partial class DealRequestsWindow : Window
                     : "—",
                 x.MatchReasons.Count == 0 ? "—" : string.Join("; ", x.MatchReasons),
                 x.MissingCriteria.Count == 0 ? "—" : string.Join("; ", x.MissingCriteria),
-                x.SourceUrl ?? "—")).ToList();
+                x.SourceUrl ?? string.Empty)).ToList();
 
             MatchSummaryTextBlock.Text =
                 $"Заявка «{request.Title}»: найдено {result.TotalCount}. Показано: {result.Items.Count}.";
@@ -177,6 +225,68 @@ public partial class DealRequestsWindow : Window
         {
             MatchesDataGrid.IsEnabled = true;
         }
+    }
+
+    private void OpenMatchSourceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (MatchesDataGrid.SelectedItem is not MatchGridRow selected ||
+            !Uri.TryCreate(selected.SourceUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            MessageBox.Show("У выбранной записи нет корректной исходной HTTP(S)-ссылки.",
+                "Открыть источник", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось открыть источник: {exception.Message}", "AI-REALTY",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void OpenMatchDetailsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (MatchesDataGrid.SelectedItem is not MatchGridRow selected)
+        {
+            MessageBox.Show("Сначала выберите результат подбора.", "Карточка объекта",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var details = await _detailsService.GetAsync(selected.ResultKind, selected.RecordId);
+            if (details is null)
+            {
+                MessageBox.Show("Запись больше не найдена в базе.", "Карточка объекта",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            new RecordDetailsWindow(details) { Owner = this }.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось открыть карточку: {exception.Message}", "AI-REALTY",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static int ParseInteger(string? value, string fieldName, int minimum, int maximum)
+    {
+        if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) &&
+            !int.TryParse(value, NumberStyles.Integer, CultureInfo.GetCultureInfo("ru-RU"), out parsed))
+            throw new FormatException($"{fieldName}: введите целое число от {minimum} до {maximum}.");
+
+        if (parsed < minimum || parsed > maximum)
+            throw new FormatException($"{fieldName}: допустимый диапазон — от {minimum} до {maximum}.");
+
+        return parsed;
     }
 
     private static long? ParseScaled(string? value, string fieldName)
@@ -257,6 +367,8 @@ public partial class DealRequestsWindow : Window
         string Status);
 
     private sealed record MatchGridRow(
+        string ResultKind,
+        long RecordId,
         int Score,
         string KindDisplay,
         string Title,
@@ -269,5 +381,18 @@ public partial class DealRequestsWindow : Window
         string SourceUrl)
     {
         public string ScoreDisplay => $"{Score}/1000";
+    }
+
+    private sealed record LocationDraft(
+        string MatchMode,
+        string? Region,
+        string? City,
+        string? District,
+        string? AddressText)
+    {
+        public string DisplayText =>
+            $"{(MatchMode == "Exclude" ? "Исключить" : "Включить")}: " +
+            string.Join(", ", new[] { Region, City, District, AddressText }
+                .Where(x => !string.IsNullOrWhiteSpace(x)));
     }
 }
