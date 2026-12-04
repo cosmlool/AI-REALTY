@@ -803,3 +803,11 @@ AI-REALTY имеет два равноправных контура поиска
 - Тест уточнён с явной областью await using.
 - Исправления находятся в коммитах cabe2c0, be0092d и 1005ec3; ADR-004 добавлен коммитом 6a0559b.
 - Для исправленного HEAD отдельный Windows CI run пока не появился в GitHub Actions. Поэтому этап 017 остаётся незавершённым до подтверждения Release build, tests и EF snapshot check.
+
+
+### 2026-12-04 — исправление тестовых зависимостей этапа 017
+- Проверен Windows CI run 47218526066: Build упал с 14 ошибками CS7036 — тесты трёх сервисов не передавали новый ISourceExecutionLeaseManager.
+- Добавлен общий NoopSourceExecutionLeaseManager для unit/integration тестов, не проверяющих механизм блокировки.
+- Обновлены ListingCollectionServiceTests, PropertyDiscoveryServiceTests и OwnerDiscoveryServiceTests: все тестовые конструкторы передают no-op lease manager. Сам механизм lease отдельно проверяется SourceExecutionLeaseTests через SQLite и независимые контексты.
+- Кодовые коммиты исправления: cf4ca9f, e3c24be, 07d86af, 1ff3805.
+- Windows CI run 47353519409 запущен для последнего тестового коммита; на момент записи job находится на checkout, build/test ещё не завершились. Этап 017 пока не закрыт.
