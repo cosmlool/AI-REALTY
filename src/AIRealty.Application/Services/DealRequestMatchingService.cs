@@ -1,5 +1,6 @@
 using AIRealty.Application.Abstractions;
 using AIRealty.Application.Contracts;
+using AIRealty.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace AIRealty.Application.Services;
@@ -85,8 +86,8 @@ public sealed class DealRequestMatchingService(IAppDbContext db) : IDealRequestM
     }
 
     private static DealRequestMatchResult? Score(
-        Domain.Entities.DealRequest request,
-        IReadOnlyList<Domain.Entities.DealRequestLocation> locations,
+        DealRequest request,
+        IReadOnlyList<DealRequestLocation> locations,
         Candidate candidate)
     {
         var reasons = new List<string>();
