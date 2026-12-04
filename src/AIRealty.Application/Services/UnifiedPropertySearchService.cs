@@ -47,14 +47,14 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
                 listing.PricePeriod,
                 listing.AreaHundredthsSqm,
                 listing.ListingStatus,
-                db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
-                    x.VerificationStatus != "Rejected") ||
-                db.PropertyContacts.Any(x => x.PropertyId == listing.PropertyId &&
-                    x.VerificationStatus != "Rejected"),
-                db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
-                    x.VerificationStatus == "Verified") ||
-                db.PropertyContacts.Any(x => x.PropertyId == listing.PropertyId &&
-                    x.VerificationStatus == "Verified"),
+                (listing.PropertyId.HasValue && db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
+                    x.VerificationStatus != "Rejected")) ||
+                (listing.PropertyId.HasValue && db.PropertyContacts.Any(x => x.PropertyId == listing.PropertyId &&
+                    x.VerificationStatus != "Rejected")),
+                (listing.PropertyId.HasValue && db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
+                    x.VerificationStatus == "Verified")) ||
+                (listing.PropertyId.HasValue && db.PropertyContacts.Any(x => x.PropertyId == listing.PropertyId &&
+                    x.VerificationStatus == "Verified")),
                 listing.FirstSeenUtc,
                 listing.LastSeenUtc);
 
