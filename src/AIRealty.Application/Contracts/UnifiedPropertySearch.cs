@@ -6,6 +6,7 @@ public sealed record UnifiedPropertySearchFilter
     public string? Region { get; init; }
     public string? City { get; init; }
     public string? District { get; init; }
+    public string? AddressText { get; init; }
     public string? PropertyType { get; init; }
     public string? DealType { get; init; }
     public long? MinPriceMinor { get; init; }
@@ -29,12 +30,15 @@ public sealed record UnifiedPropertySearchResult(
     string? Region,
     string? City,
     string? District,
+    string? AddressText,
     string? PropertyType,
     string? DealType,
     long? PriceMinor,
     string? CurrencyCode,
     string? PricePeriod,
     long? AreaHundredthsSqm,
+    string? Floor,
+    int? FloorsTotal,
     string Status,
     bool HasContact,
     bool HasVerifiedContact,
