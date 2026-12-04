@@ -65,19 +65,19 @@
                             <TextBlock Text="Тип объекта" Foreground="#647386" />
                             <ComboBox x:Name="PropertyTypeComboBox" Height="30" IsEditable="True">
                                 <ComboBoxItem Content="" />
-                                <ComboBoxItem Content="Office" />
-                                <ComboBoxItem Content="Retail" />
-                                <ComboBoxItem Content="Warehouse" />
-                                <ComboBoxItem Content="BusinessCenter" />
-                                <ComboBoxItem Content="Land" />
+                                <ComboBoxItem Content="Офис" Tag="Office" />
+                                <ComboBoxItem Content="Торговое помещение" Tag="Retail" />
+                                <ComboBoxItem Content="Склад" Tag="Warehouse" />
+                                <ComboBoxItem Content="Бизнес-центр" Tag="BusinessCenter" />
+                                <ComboBoxItem Content="Земельный участок" Tag="Land" />
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Width="130" Margin="0,0,12,8">
                             <TextBlock Text="Сделка" Foreground="#647386" />
                             <ComboBox x:Name="DealTypeComboBox" Height="30" IsEditable="True">
                                 <ComboBoxItem Content="" />
-                                <ComboBoxItem Content="Rent" />
-                                <ComboBoxItem Content="Sale" />
+                                <ComboBoxItem Content="Аренда" Tag="Rent" />
+                                <ComboBoxItem Content="Продажа" Tag="Sale" />
                             </ComboBox>
                         </StackPanel>
                     </WrapPanel>
