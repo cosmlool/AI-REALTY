@@ -42,6 +42,11 @@ public sealed class PropertyRecordDetailsServiceTests
             CreatedUtc = now, UpdatedUtc = now
         };
         db.PropertyContacts.Add(propertyContact);
+        db.ContactListings.Add(new ContactListing
+        {
+            ContactId = contact.Id, ListingId = listing.Id, RelationshipType = "Advertiser",
+            Status = "Active", CreatedUtc = now, UpdatedUtc = now
+        });
         db.ListingSnapshots.Add(new ListingSnapshot
         {
             ListingId = listing.Id, ObservedUtc = now.AddDays(-1), ListingStatus = "Active",
@@ -69,12 +74,14 @@ public sealed class PropertyRecordDetailsServiceTests
         Assert.Contains(details.Fields, x => x.Label == "Подтверждённая карточка объекта");
         var snapshot = Assert.Single(details.History);
         Assert.Equal(12500000, snapshot.PriceMinor);
-        var contactDetails = Assert.Single(details.Contacts);
-        Assert.Equal("ManagementCompany", contactDetails.Role);
+        Assert.Equal(2, details.Contacts.Count);
+        var contactDetails = Assert.Single(details.Contacts.Where(x => x.Role == "ManagementCompany"));
         Assert.Equal("Verified", contactDetails.VerificationStatus);
         var evidence = Assert.Single(contactDetails.Evidence);
         Assert.Equal("https://example.test/contacts", evidence.EvidenceUrl);
         Assert.Equal("Тестовый источник", evidence.SourceName);
+        var listingContact = Assert.Single(details.Contacts.Where(x => x.Role.StartsWith("Advertiser")));
+        Assert.Contains("Не проверено", listingContact.VerificationStatus);
     }
 
     [Fact]
