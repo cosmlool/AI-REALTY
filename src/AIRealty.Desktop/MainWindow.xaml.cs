@@ -42,6 +42,7 @@ public partial class MainWindow : Window
                 Region = EmptyToNull(RegionTextBox.Text),
                 City = EmptyToNull(CityTextBox.Text),
                 District = EmptyToNull(DistrictTextBox.Text),
+                AddressText = EmptyToNull(AddressTextBox.Text),
                 PropertyType = GetComboValue(PropertyTypeComboBox),
                 DealType = GetComboValue(DealTypeComboBox),
                 MinPriceMinor = minPrice,
@@ -62,6 +63,7 @@ public partial class MainWindow : Window
                 x.SourceName,
                 x.City ?? "—",
                 x.District ?? "—",
+                x.AddressText ?? "—",
                 x.PropertyType ?? "—",
                 x.DealType ?? "—",
                 x.PriceMinor.HasValue
@@ -70,6 +72,7 @@ public partial class MainWindow : Window
                 x.AreaHundredthsSqm.HasValue
                     ? $"{(x.AreaHundredthsSqm.Value / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))} м²"
                     : "—",
+                x.Floor is not null ? (x.FloorsTotal.HasValue ? $"{x.Floor}/{x.FloorsTotal.Value}" : x.Floor) : "—",
                 x.HasVerifiedContact ? "Подтверждён" : x.HasContact ? "Есть" : "Нет",
                 x.Status,
                 x.SourceUrl)).ToList();
@@ -150,10 +153,12 @@ public partial class MainWindow : Window
         string SourceName,
         string City,
         string District,
+        string AddressText,
         string PropertyType,
         string DealType,
         string PriceDisplay,
         string AreaDisplay,
+        string FloorDisplay,
         string ContactDisplay,
         string Status,
         string? SourceUrl);
