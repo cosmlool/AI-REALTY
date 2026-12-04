@@ -915,6 +915,43 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AIRealty.Domain.Entities.DealRequestOffer", b =>
+                {
+                    b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+                    b.Property<long>("DealRequestId").HasColumnType("INTEGER");
+                    b.Property<long?>("ListingId").HasColumnType("INTEGER");
+                    b.Property<long?>("PropertyLeadId").HasColumnType("INTEGER");
+                    b.Property<string>("Status").IsRequired().HasColumnType("TEXT");
+                    b.Property<DateTimeOffset>("SavedUtc").HasColumnType("TEXT");
+                    b.Property<DateTimeOffset>("UpdatedUtc").HasColumnType("TEXT");
+                    b.Property<DateTimeOffset?>("ProposedUtc").HasColumnType("TEXT");
+                    b.Property<DateTimeOffset?>("ClosedUtc").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("DealRequestId");
+                    b.HasIndex("Status");
+                    b.HasIndex("DealRequestId", "ListingId").IsUnique().HasFilter("ListingId IS NOT NULL");
+                    b.HasIndex("DealRequestId", "PropertyLeadId").IsUnique().HasFilter("PropertyLeadId IS NOT NULL");
+                    b.ToTable("DealRequestOffers", t =>
+                        {
+                            t.HasCheckConstraint("CK_DealRequestOffer_ExactlyOneRecord",
+                                "(ListingId IS NOT NULL AND PropertyLeadId IS NULL) OR (ListingId IS NULL AND PropertyLeadId IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("AIRealty.Domain.Entities.DealRequestOfferActivity", b =>
+                {
+                    b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+                    b.Property<long>("DealRequestOfferId").HasColumnType("INTEGER");
+                    b.Property<string>("ActivityType").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("PreviousStatus").HasColumnType("TEXT");
+                    b.Property<string>("NewStatus").HasColumnType("TEXT");
+                    b.Property<string>("Note").HasColumnType("TEXT");
+                    b.Property<DateTimeOffset>("OccurredUtc").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("DealRequestOfferId", "OccurredUtc");
+                    b.ToTable("DealRequestOfferActivities");
+                });
+
             modelBuilder.Entity("AIRealty.Domain.Entities.Source", b =>
                 {
                     b.Property<long>("Id")
