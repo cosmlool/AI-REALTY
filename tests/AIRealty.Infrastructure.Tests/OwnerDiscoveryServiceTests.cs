@@ -159,6 +159,35 @@ public sealed class OwnerDiscoveryServiceTests
         Assert.Null((await db.Sources.SingleAsync()).LastSuccessUtc);
     }
 
+    [Fact]
+    public async Task AdvancesOwnerCursorAcrossPagesAndClearsItAfterLastPage()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = await AddSourceAsync(db);
+        var adapter = new FakeOwnerAdapter();
+        var firstRecord = adapter.Records[0];
+        adapter.Pages.Enqueue(new DiscoveryPage<OwnerDiscoveryRecord>([firstRecord], "owners-page-2", true, []));
+        adapter.Pages.Enqueue(new DiscoveryPage<OwnerDiscoveryRecord>(
+            [firstRecord with { ExternalRecordId = "owner-2", SourceUrl = "https://example.test/contacts/2" }], null, false, []));
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
+
+        var first = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
+        Assert.True(first.HasMore);
+        Assert.Equal("owners-page-2", first.NextCursor);
+        Assert.Equal("owners-page-2", (await db.Sources.SingleAsync()).Cursor);
+
+        var second = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
+        Assert.False(second.HasMore);
+        Assert.Null(second.NextCursor);
+        Assert.Null((await db.Sources.SingleAsync()).Cursor);
+        Assert.Equal(new string?[] { null, "owners-page-2" }, adapter.RequestCursors);
+        Assert.Equal(2, await db.OwnerLeads.CountAsync());
+    }
+
     private static async Task<Source> AddSourceAsync(AppDbContext db)
     {
         var source = new Source
@@ -205,6 +234,8 @@ public sealed class OwnerDiscoveryServiceTests
 
     private sealed class FakeOwnerAdapter : IOwnerDiscoveryAdapter
     {
+        public Queue<DiscoveryPage<OwnerDiscoveryRecord>> Pages { get; } = new();
+        public List<string?> RequestCursors { get; } = [];
         public string Key => "owner-feed";
         public string DisplayName => "Owner feed";
         public IReadOnlyList<OwnerDiscoveryRecord> Records { get; set; } =
@@ -215,8 +246,12 @@ public sealed class OwnerDiscoveryServiceTests
                 "Указан телефон отдела аренды.", DateTimeOffset.UtcNow)
         ];
 
-        public Task<IReadOnlyList<OwnerDiscoveryRecord>> DiscoverAsync(
-            OwnerDiscoveryRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(Records);
+        public Task<DiscoveryPage<OwnerDiscoveryRecord>> DiscoverAsync(
+            OwnerDiscoveryRequest request, CancellationToken cancellationToken)
+        {
+            RequestCursors.Add(request.ContinuationCursor);
+            var page = Pages.Count > 0 ? Pages.Dequeue() : new DiscoveryPage<OwnerDiscoveryRecord>(Records, null, false, []);
+            return Task.FromResult(page);
+        }
     }
 }
