@@ -145,7 +145,7 @@ public sealed class OwnerDiscoveryServiceTests
         await db.Database.EnsureCreatedAsync();
         var source = await AddSourceAsync(db);
         interceptor.Arm(failOnSaveNumber: 4);
-        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([new FakeOwnerAdapter()]));
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([new FakeOwnerAdapter()]), NoopSourceExecutionLeaseManager.Instance);
 
         var result = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
 
