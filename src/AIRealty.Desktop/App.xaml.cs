@@ -12,6 +12,7 @@ namespace AIRealty.Desktop;
 public partial class App : WpfApplication
 {
     private IHost? _host;
+    private IServiceScope? _windowScope;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -28,12 +29,13 @@ public partial class App : WpfApplication
             {
                 services.AddInfrastructure($"Data Source={databasePath}");
                 services.AddIntegrations();
-                services.AddSingleton<MainWindow>();
+                services.AddScoped<MainWindow>();
             })
             .Build();
 
         await _host.StartAsync();
-        var window = _host.Services.GetRequiredService<MainWindow>();
+        _windowScope = _host.Services.CreateScope();
+        var window = _windowScope.ServiceProvider.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
     }
@@ -43,6 +45,7 @@ public partial class App : WpfApplication
         if (_host is not null)
         {
             await _host.StopAsync();
+            _windowScope?.Dispose();
             _host.Dispose();
         }
 
