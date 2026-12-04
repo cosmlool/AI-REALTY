@@ -55,6 +55,8 @@ public sealed class AddDealRequestOffers : Migration
 
         migrationBuilder.CreateIndex("IX_DealRequestOffers_DealRequestId", "DealRequestOffers", "DealRequestId");
         migrationBuilder.CreateIndex("IX_DealRequestOffers_Status", "DealRequestOffers", "Status");
+        migrationBuilder.CreateIndex("IX_DealRequestOffers_ListingId", "DealRequestOffers", "ListingId");
+        migrationBuilder.CreateIndex("IX_DealRequestOffers_PropertyLeadId", "DealRequestOffers", "PropertyLeadId");
         migrationBuilder.CreateIndex("IX_DealRequestOffers_DealRequestId_ListingId",
             "DealRequestOffers", new[] { "DealRequestId", "ListingId" }, unique: true, filter: "ListingId IS NOT NULL");
         migrationBuilder.CreateIndex("IX_DealRequestOffers_DealRequestId_PropertyLeadId",
