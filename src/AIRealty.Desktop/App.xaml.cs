@@ -30,6 +30,7 @@ public partial class App : WpfApplication
                 services.AddInfrastructure($"Data Source={databasePath}");
                 services.AddIntegrations();
                 services.AddScoped<MainWindow>();
+                services.AddScoped<DealRequestsWindow>();
             })
             .Build();
 
