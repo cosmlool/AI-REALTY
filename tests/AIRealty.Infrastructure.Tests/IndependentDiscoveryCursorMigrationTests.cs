@@ -31,9 +31,17 @@ public sealed class IndependentDiscoveryCursorMigrationTests
         await db.SaveChangesAsync();
         var sourceId = source.Id;
 
-        // Simulate a database that has not yet applied the discovery-cursor migration.
-        await db.Database.MigrateAsync("20261204120000_AddSourceExecutionLeases");
+        // Simulate an existing database at the previous migration without invoking
+        // EF Core's SQLite Down generator (SQLite does not support DropColumnOperation).
+        await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "Sources" DROP COLUMN "PropertyDiscoveryCursor";""");
+        await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "Sources" DROP COLUMN "OwnerDiscoveryCursor";""");
+        await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "Sources" DROP COLUMN "PropertyDiscoveryCursorScope";""");
+        await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "Sources" DROP COLUMN "OwnerDiscoveryCursorScope";""");
+        await db.Database.ExecuteSqlRawAsync(
+            """DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204150000_AddIndependentDiscoveryCursors';""");
         db.ChangeTracker.Clear();
+
+        // Re-run the pending migration against the populated legacy database.
         await db.Database.MigrateAsync();
 
         var upgraded = await db.Sources.SingleAsync(x => x.Id == sourceId);
