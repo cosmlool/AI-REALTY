@@ -68,10 +68,14 @@ public sealed class OwnerDiscoveryService(
             if (!catalog.TryGetOwnerDiscoveryAdapter(source.Code, out var adapter) || adapter is null)
                 throw new InvalidOperationException($"No owner discovery adapter is registered for source '{source.Code}'.");
 
-            var records = await adapter.DiscoverAsync(
-                new OwnerDiscoveryRequest(source.Id, source.ConfigurationJson, null,
+            var page = await adapter.DiscoverAsync(
+                new OwnerDiscoveryRequest(source.Id, source.ConfigurationJson, source.Cursor,
                     Clean(searchText), Clean(propertyAddress), 100),
                 cancellationToken);
+            ValidatePage(page, source.Cursor);
+            var records = page.Records;
+            if (records.Count > 100)
+                throw new InvalidOperationException("The owner discovery adapter returned more than the requested page size.");
 
             // Persist the owner/contact/evidence graph and successful run summary atomically.
             transaction = await db.BeginTransactionAsync(cancellationToken);
@@ -278,6 +282,8 @@ public sealed class OwnerDiscoveryService(
                 db.ContactEvidence.Add(item.Evidence);
             }
 
+            source.Cursor = page.HasMore ? page.NextCursor : null;
+            run.ContinuationCursor = source.Cursor;
             run.ItemsReceived = records.Count;
             run.ItemsCreated = created;
             run.ItemsUpdated = updated;
@@ -293,7 +299,8 @@ public sealed class OwnerDiscoveryService(
             transaction = null;
 
             return new DiscoveryExecutionResult(run.Id, run.Status, records.Count, created,
-                updated, unchanged, rejected, warnings);
+                updated, unchanged, rejected, page.Warnings.Concat(warnings).ToArray())
+            { HasMore = page.HasMore, NextCursor = source.Cursor };
         }
         catch (OperationCanceledException)
         {
@@ -333,6 +340,18 @@ public sealed class OwnerDiscoveryService(
     }
 
     private sealed record TrackedOwnerEvidence(OwnerLead Lead, Contact Contact, ContactEvidence Evidence);
+
+    private static void ValidatePage<T>(DiscoveryPage<T> page, string? currentCursor)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(page.Records);
+        if (page.HasMore && string.IsNullOrWhiteSpace(page.NextCursor))
+            throw new InvalidOperationException("A discovery page marked HasMore must provide a continuation cursor.");
+        if (!page.HasMore && page.NextCursor is not null)
+            throw new InvalidOperationException("A final discovery page must not provide a continuation cursor.");
+        if (page.HasMore && string.Equals(page.NextCursor, currentCursor, StringComparison.Ordinal))
+            throw new InvalidOperationException("The discovery continuation cursor did not advance.");
+    }
 
     private static string? Clean(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
