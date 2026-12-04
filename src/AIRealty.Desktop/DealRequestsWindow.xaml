@@ -188,6 +188,34 @@
                                 Click="OpenMatchDetailsButton_Click" />
                     </WrapPanel>
                 </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <TextBlock Text="Предложения по выбранной заявке" FontWeight="SemiBold" Margin="0,0,0,5" />
+                    <WrapPanel Margin="0,0,0,6">
+                        <Button Content="Добавить выбранный объект" Width="190" Height="29" Click="SaveOfferButton_Click" />
+                        <ComboBox x:Name="OfferStatusComboBox" Width="175" Height="29" Margin="8,0,0,0" SelectedIndex="0">
+                            <ComboBoxItem Content="Предложено клиенту" Tag="Proposed" />
+                            <ComboBoxItem Content="Связались" Tag="Contacted" />
+                            <ComboBoxItem Content="Назначен просмотр" Tag="ViewingScheduled" />
+                            <ComboBoxItem Content="Просмотр состоялся" Tag="Viewed" />
+                            <ComboBoxItem Content="Отказ" Tag="Rejected" />
+                            <ComboBoxItem Content="Сделка" Tag="Deal" />
+                        </ComboBox>
+                        <Button Content="Изменить статус" Width="125" Height="29" Margin="8,0,0,0" Click="ChangeOfferStatusButton_Click" />
+                        <TextBox x:Name="OfferNoteTextBox" Width="250" Height="29" Margin="8,0,0,0" />
+                        <Button Content="Добавить заметку" Width="125" Height="29" Margin="8,0,0,0" Click="AddOfferNoteButton_Click" />
+                        <Button Content="История" Width="85" Height="29" Margin="8,0,0,0" Click="OfferHistoryButton_Click" />
+                    </WrapPanel>
+                    <DataGrid x:Name="OffersDataGrid" Height="118" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" SelectionMode="Single" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Объект" Binding="{Binding Title}" Width="2*" />
+                            <DataGridTextColumn Header="Тип" Binding="{Binding ResultKind}" Width="110" />
+                            <DataGridTextColumn Header="Источник" Binding="{Binding SourceName}" Width="140" />
+                            <DataGridTextColumn Header="Статус" Binding="{Binding StatusDisplay}" Width="150" />
+                            <DataGridTextColumn Header="Сохранено" Binding="{Binding SavedDisplay}" Width="145" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
                 <DataGrid x:Name="MatchesDataGrid" AutoGenerateColumns="False" IsReadOnly="True"
                           CanUserAddRows="False" HeadersVisibility="Column">
                     <DataGrid.Columns>
