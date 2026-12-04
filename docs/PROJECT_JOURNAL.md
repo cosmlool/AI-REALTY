@@ -1215,3 +1215,31 @@ AI-REALTY имеет два равноправных контура поиска
 - Verify EF Core model snapshot — success: `No changes have been made to the model since the last migration`.
 - Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47383787627.
 - Этап 026 закрыт по результатам сборки, автоматических тестов и EF snapshot check. Ручная проверка WPF-интерфейса на пользовательском Windows ПК остаётся отдельной эксплуатационной проверкой.
+
+
+## 2026-12-04 — Этап 027: предложения по заявкам и журнал работы — В РАБОТЕ
+
+### Цель
+Сохранить подобранный Listing или PropertyLead в рамках конкретной заявки клиента и вести историю фактических действий риелтора: предложение клиенту, контакт, просмотр, отказ, сделка и заметки.
+
+### Реализовано
+- Добавлены Domain entities `DealRequestOffer` и `DealRequestOfferActivity`.
+- Offer ссылается ровно на один тип результата: Listing либо PropertyLead. Это проверяется SQLite CHECK constraint; сущности и статусы не смешивают объявление и неподтверждённый прямой кандидат.
+- Добавлены частичные уникальные индексы по (DealRequestId, ListingId) и (DealRequestId, PropertyLeadId), предотвращающие повторное сохранение одного результата в одну заявку.
+- Добавлена миграция `20261204170000_AddDealRequestOffers`.
+- Добавлен `IDealRequestOfferService`: идемпотентное сохранение, проверка существования заявки/записи, допустимые переходы статусов, отметки ProposedUtc/ClosedUtc, добавление заметок, выдача списка и истории.
+- Каждое действие записывается в `DealRequestOfferActivities` с типом, старым/новым статусом, заметкой и UTC временем.
+- WPF workspace получил нижнюю таблицу предложений, добавление выбранного результата, изменение статуса, добавление заметки и просмотр истории.
+- Добавлены integration tests для дедупликации, Listing vs PropertyLead, разрешённых/запрещённых переходов, заметок, истории и проверки некорректных ссылок.
+- Первичный CI run 47387437850: Restore/Build успешны, тесты обнаружили PendingModelChangesWarning из-за неполных FK-отношений в EF snapshot. Отношения добавлены коммитом `c884682c7e6e3c0d5a0b368ebcac8bfd9966c753`.
+
+### Коммиты этапа
+- Domain entities: `911d901733f52cdb71402bdb152833f6bd759513`, `06d0e47057381897d92fa636938022c0893402fa`.
+- Contracts/service: `dfa5c4a25314b7832ebe89b3156a33ff3b1f64b9`, `7b5a83ac871160357353c17c6b170ecff0db0b72`.
+- DbContext / abstraction / migration: `14c2e7c092f0fb03c49a52f53adc4bac620e5102`, `3039d5ec53b80329a916bdbe695fc9e9f17f35fe`, `d2dc7906fa23fbd0b9cff9264ae19195fbcb0ec1`.
+- EF snapshot / DI: `94905534a54cc2152b8fca0e097aee81d4f26330`, `756add842c295023e57bd21a264bc9e7825f9cc8`, correction `c884682c7e6e3c0d5a0b368ebcac8bfd9966c753`.
+- Tests: `1432a551e38742df1b8433b1fe9919ae5ad60461`.
+- WPF XAML/code-behind: `592331f0a9c3b7093dde6134f45c57e868531bd1`, `7003c72a41d3e1b0febd0bb6f001a1efd9eb22c4`.
+
+### Проверка
+- Последний CI run на исправленном EF snapshot: 47387823682, выполняется. Этап не закрывать до Restore, Release Build, всех tests и EF Core model snapshot check.
