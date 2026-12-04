@@ -159,7 +159,7 @@ public sealed class OwnerDiscoveryServiceTests
         Assert.Equal("Failed", run.Status);
         Assert.Contains("Injected failure", run.ErrorSummary);
         Assert.Null((await db.Sources.SingleAsync()).LastSuccessUtc);
-        Assert.Null((await db.Sources.SingleAsync()).Cursor);
+        Assert.Null((await db.Sources.SingleAsync()).OwnerDiscoveryCursor);
     }
 
     [Fact]
@@ -181,12 +181,12 @@ public sealed class OwnerDiscoveryServiceTests
         var first = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
         Assert.True(first.HasMore);
         Assert.Equal("owners-page-2", first.NextCursor);
-        Assert.Equal("owners-page-2", (await db.Sources.SingleAsync()).Cursor);
+        Assert.Equal("owners-page-2", (await db.Sources.SingleAsync()).OwnerDiscoveryCursor);
 
         var second = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
         Assert.False(second.HasMore);
         Assert.Null(second.NextCursor);
-        Assert.Null((await db.Sources.SingleAsync()).Cursor);
+        Assert.Null((await db.Sources.SingleAsync()).OwnerDiscoveryCursor);
         Assert.Equal(new string?[] { null, "owners-page-2" }, adapter.RequestCursors);
         Assert.Equal(2, await db.OwnerLeads.CountAsync());
     }
