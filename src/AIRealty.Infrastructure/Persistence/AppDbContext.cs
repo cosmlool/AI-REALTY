@@ -22,6 +22,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AIAnalysis> AIAnalyses => Set<AIAnalysis>();
     public DbSet<CollectionRun> CollectionRuns => Set<CollectionRun>();
     public DbSet<PropertyMatchCandidate> PropertyMatchCandidates => Set<PropertyMatchCandidate>();
+    public DbSet<DealRequestOffer> DealRequestOffers => Set<DealRequestOffer>();
+    public DbSet<DealRequestOfferActivity> DealRequestOfferActivities => Set<DealRequestOfferActivity>();
 
     public async Task<IAppDbTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
@@ -225,6 +227,28 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             b.ToTable(t => t.HasCheckConstraint(
                 "CK_PropertyMatchCandidate_OrderAndScore",
                 "ListingIdA < ListingIdB AND (MatchScore IS NULL OR MatchScore BETWEEN 0 AND 1000)"));
+        });
+
+        modelBuilder.Entity<DealRequestOffer>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.DealRequestId);
+            b.HasIndex(x => x.Status);
+            b.HasIndex(x => new { x.DealRequestId, x.ListingId }).IsUnique().HasFilter("ListingId IS NOT NULL");
+            b.HasIndex(x => new { x.DealRequestId, x.PropertyLeadId }).IsUnique().HasFilter("PropertyLeadId IS NOT NULL");
+            b.HasOne<DealRequest>().WithMany().HasForeignKey(x => x.DealRequestId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Listing>().WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<PropertyLead>().WithMany().HasForeignKey(x => x.PropertyLeadId).OnDelete(DeleteBehavior.Restrict);
+            b.ToTable(t => t.HasCheckConstraint(
+                "CK_DealRequestOffer_ExactlyOneRecord",
+                "(ListingId IS NOT NULL AND PropertyLeadId IS NULL) OR (ListingId IS NULL AND PropertyLeadId IS NOT NULL)"));
+        });
+
+        modelBuilder.Entity<DealRequestOfferActivity>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.DealRequestOfferId, x.OccurredUtc });
+            b.HasOne<DealRequestOffer>().WithMany().HasForeignKey(x => x.DealRequestOfferId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
