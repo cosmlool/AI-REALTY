@@ -940,6 +940,12 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                     b.Property<string>("Cursor")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PropertyDiscoveryCursor")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OwnerDiscoveryCursor")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(250)
