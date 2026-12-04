@@ -55,15 +55,15 @@ public sealed class SourceAdapterCatalogTests
         public Task<SourceFetchBatch> FetchAsync(SourceFetchRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(new SourceFetchBatch([], null, false, []));
 
-        public Task<IReadOnlyList<PropertyDiscoveryRecord>> DiscoverAsync(
+        public Task<DiscoveryPage<PropertyDiscoveryRecord>> DiscoverAsync(
             PropertyDiscoveryRequest request,
             CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<PropertyDiscoveryRecord>>([]);
+            Task.FromResult(new DiscoveryPage<PropertyDiscoveryRecord>([], null, false, []));
 
-        Task<IReadOnlyList<OwnerDiscoveryRecord>> IOwnerDiscoveryAdapter.DiscoverAsync(
+        Task<DiscoveryPage<OwnerDiscoveryRecord>> IOwnerDiscoveryAdapter.DiscoverAsync(
             OwnerDiscoveryRequest request,
             CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<OwnerDiscoveryRecord>>([]);
+            Task.FromResult(new DiscoveryPage<OwnerDiscoveryRecord>([], null, false, []));
     }
 
     private sealed class ListingOnlyTestAdapter : ISourceAdapter
