@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Navigation;
 using AIRealty.Application.Contracts;
 using AIRealty.Application.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AIRealty.Desktop;
 
@@ -13,17 +14,28 @@ public partial class MainWindow : Window
     private const int SearchPageSize = 100;
     private readonly IUnifiedPropertySearchService _searchService;
     private readonly IPropertyRecordDetailsService _detailsService;
+    private readonly IServiceScopeFactory _scopeFactory;
     private UnifiedPropertySearchFilter? _currentFilter;
     private int _currentPage = 1;
     private int _totalPages = 1;
 
     public MainWindow(
         IUnifiedPropertySearchService searchService,
-        IPropertyRecordDetailsService detailsService)
+        IPropertyRecordDetailsService detailsService,
+        IServiceScopeFactory scopeFactory)
     {
         _searchService = searchService;
         _detailsService = detailsService;
+        _scopeFactory = scopeFactory;
         InitializeComponent();
+    }
+
+    private void OpenDealRequestsButton_Click(object sender, RoutedEventArgs e)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var window = scope.ServiceProvider.GetRequiredService<DealRequestsWindow>();
+        window.Owner = this;
+        window.ShowDialog();
     }
 
     private async void SearchButton_Click(object sender, RoutedEventArgs e)
