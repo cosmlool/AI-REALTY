@@ -94,6 +94,7 @@ public sealed class PropertyRecordDetailsService(IAppDbContext db) : IPropertyRe
             .ToList();
 
         var contacts = new List<PropertyRecordContact>();
+        contacts.AddRange(await GetListingContactsAsync(listing.Id, ct));
         if (listing.PropertyId.HasValue)
         {
             contacts.AddRange(await GetPropertyContactsAsync(listing.PropertyId.Value, ct));
@@ -156,6 +157,28 @@ public sealed class PropertyRecordDetailsService(IAppDbContext db) : IPropertyRe
             source, lead.SourceUrl, lead.DiscoveryStatus, lead.RawPayloadJson,
             fields, Array.Empty<PropertyRecordSnapshot>(), contacts,
             promoted is null ? "Кандидат не подтверждён как Property" : "Связан с Property");
+    }
+
+    private async Task<IReadOnlyList<PropertyRecordContact>> GetListingContactsAsync(long listingId, CancellationToken ct)
+    {
+        var links = await db.ContactListings.AsNoTracking()
+            .Where(x => x.ListingId == listingId)
+            .ToListAsync(ct);
+        var contactIds = links.Select(x => x.ContactId).Distinct().ToArray();
+        var contacts = await db.Contacts.AsNoTracking()
+            .Where(x => contactIds.Contains(x.Id))
+            .ToListAsync(ct);
+
+        return links.Select(link =>
+        {
+            var contact = contacts.FirstOrDefault(x => x.Id == link.ContactId);
+            return new PropertyRecordContact(
+                contact?.DisplayName ?? $"Контакт #{link.ContactId}",
+                contact?.CompanyName, contact?.Phone, contact?.Email,
+                $"{link.RelationshipType} (связь из объявления)",
+                $"Не проверено · {link.Status}", null,
+                Array.Empty<PropertyRecordEvidence>());
+        }).ToList();
     }
 
     private async Task<IReadOnlyList<PropertyRecordContact>> GetPropertyContactsAsync(long propertyId, CancellationToken ct)
