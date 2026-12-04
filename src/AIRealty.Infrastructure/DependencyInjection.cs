@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddSingleton<ISourceExecutionLeaseManager, SqliteSourceExecutionLeaseManager>();
         services.AddScoped<IUnifiedPropertySearchService, UnifiedPropertySearchService>();
         services.AddScoped<IPropertyRecordDetailsService, PropertyRecordDetailsService>();
+        services.AddScoped<IDealRequestMatchingService, DealRequestMatchingService>();
         services.AddHostedService<DatabaseMigrationHostedService>();
         return services;
     }
