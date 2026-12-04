@@ -92,6 +92,27 @@ public sealed class DealRequestMatchingServiceTests
             new Listing
             {
                 SourceId = source.Id,
+                ExternalId = "unknown-currency",
+                SourceUrl = "https://example.test/unknown-currency",
+                Title = "Офис с неуказанной валютой",
+                City = "Москва",
+                District = "ЦАО",
+                AddressText = "Тверская, 2",
+                PropertyType = "Office",
+                DealType = "Rent",
+                PriceMinor = 50_000_000,
+                CurrencyCode = null,
+                PricePeriod = null,
+                AreaHundredthsSqm = 12_000,
+                ListingStatus = "Active",
+                FirstSeenUtc = now,
+                LastSeenUtc = now,
+                CreatedUtc = now,
+                UpdatedUtc = now
+            },
+            new Listing
+            {
+                SourceId = source.Id,
                 ExternalId = "too-expensive",
                 SourceUrl = "https://example.test/expensive",
                 Title = "Дорогой офис",
@@ -131,10 +152,14 @@ public sealed class DealRequestMatchingServiceTests
         var service = new DealRequestMatchingService(db);
         var result = await service.MatchAsync(request.Id);
 
-        Assert.Equal(2, result.TotalCount);
+        Assert.Equal(3, result.TotalCount);
         Assert.Equal("Listing", result.Items[0].ResultKind);
         Assert.Equal(1000, result.Items[0].Score);
         Assert.Equal("https://example.test/good", result.Items[0].SourceUrl);
+
+        var unknownCurrency = Assert.Single(result.Items, x => x.SourceUrl == "https://example.test/unknown-currency");
+        Assert.Equal(850, unknownCurrency.Score);
+        Assert.Contains("Валюта цены отсутствует или не совпадает с валютой заявки", unknownCurrency.MissingCriteria);
 
         var directLead = Assert.Single(result.Items, x => x.ResultKind == "PropertyLead");
         Assert.Equal(650, directLead.Score);
