@@ -232,3 +232,8 @@ WPF экран использует service через scoped MainWindow и пр
 
 Windows CI run 47373074238 подтверждает Release build без warnings/errors, 47/47 тестов и актуальный EF Core model snapshot. Этап 022 закрыт.
 
+### Этап 023 — карточка записи и история (в работе)
+Для Listing и PropertyLead предусмотрен единый read-only details service с сохранением типа записи и source provenance. Карточка Listing читает ListingSnapshot и связанные контакты через PropertyId; карточка PropertyLead читает только OwnerLead, явно связанный с PropertyLeadId. ContactEvidence показывается вместе с типом, источником, ссылкой, выдержкой и статусом проверки. Заявленная роль не повышает VerificationStatus и не трактуется как подтверждённое владение.
+
+WPF предоставляет вкладки характеристик, истории изменений, контактов/доказательств и исходного payload; единый поиск получил навигацию по страницам. Этап требует CI и integration tests до закрытия.
+
