@@ -5,6 +5,9 @@ public sealed record DealRequestMatchFilter
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 50;
     public int MinimumScore { get; init; }
+    public string? SourceName { get; init; }
+    public string? ResultKind { get; init; }
+    public string SortBy { get; init; } = "Score";
 }
 
 public sealed record DealRequestMatchResult(
