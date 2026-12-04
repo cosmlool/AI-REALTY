@@ -21,11 +21,25 @@ public sealed class AddIndependentDiscoveryCursors : Migration
             table: "Sources",
             type: "TEXT",
             nullable: true);
+
+        migrationBuilder.AddColumn<string>(
+            name: "PropertyDiscoveryCursorScope",
+            table: "Sources",
+            type: "TEXT",
+            nullable: true);
+
+        migrationBuilder.AddColumn<string>(
+            name: "OwnerDiscoveryCursorScope",
+            table: "Sources",
+            type: "TEXT",
+            nullable: true);
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropColumn(name: "PropertyDiscoveryCursor", table: "Sources");
         migrationBuilder.DropColumn(name: "OwnerDiscoveryCursor", table: "Sources");
+        migrationBuilder.DropColumn(name: "PropertyDiscoveryCursorScope", table: "Sources");
+        migrationBuilder.DropColumn(name: "OwnerDiscoveryCursorScope", table: "Sources");
     }
 }
