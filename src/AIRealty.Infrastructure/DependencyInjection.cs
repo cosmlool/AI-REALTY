@@ -1,4 +1,5 @@
 using AIRealty.Application.Abstractions;
+using AIRealty.Application.Services;
 using AIRealty.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +13,7 @@ public static class DependencyInjection
         services.AddDbContextFactory<AppDbContext>(options => options.UseSqlite(connectionString));
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
         services.AddSingleton<ISourceExecutionLeaseManager, SqliteSourceExecutionLeaseManager>();
+        services.AddScoped<IUnifiedPropertySearchService, UnifiedPropertySearchService>();
         services.AddHostedService<DatabaseMigrationHostedService>();
         return services;
     }
