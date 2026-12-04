@@ -72,7 +72,7 @@ public sealed class OwnerDiscoveryService(
                 new OwnerDiscoveryRequest(source.Id, source.ConfigurationJson, source.Cursor,
                     Clean(searchText), Clean(propertyAddress), 100),
                 cancellationToken);
-            ValidatePage(page, source.Cursor);
+            ValidatePage(page, source.OwnerDiscoveryCursor);
             var records = page.Records;
             if (records.Count > 100)
                 throw new InvalidOperationException("The owner discovery adapter returned more than the requested page size.");
@@ -282,8 +282,8 @@ public sealed class OwnerDiscoveryService(
                 db.ContactEvidence.Add(item.Evidence);
             }
 
-            source.Cursor = page.HasMore ? page.NextCursor : null;
-            run.ContinuationCursor = source.Cursor;
+            source.OwnerDiscoveryCursor = page.HasMore ? page.NextCursor : null;
+            run.ContinuationCursor = source.OwnerDiscoveryCursor;
             run.ItemsReceived = records.Count;
             run.ItemsCreated = created;
             run.ItemsUpdated = updated;
@@ -300,7 +300,7 @@ public sealed class OwnerDiscoveryService(
 
             return new DiscoveryExecutionResult(run.Id, run.Status, records.Count, created,
                 updated, unchanged, rejected, page.Warnings.Concat(warnings).ToArray())
-            { HasMore = page.HasMore, NextCursor = source.Cursor };
+            { HasMore = page.HasMore, NextCursor = source.OwnerDiscoveryCursor };
         }
         catch (OperationCanceledException)
         {
