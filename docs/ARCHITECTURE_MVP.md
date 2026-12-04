@@ -261,3 +261,7 @@ WPF экран заявок использует scoped workspace/matching servi
 
 ### География заявок и выдача matching — этап 026 (в работе)
 DealRequestLocation допускает несколько строк на одну заявку. Application сохраняет список Include/Exclude зон атомарно; matching использует OR для Include и приоритет исключения для Exclude. UI предоставляет управление зонами, фильтры по источнику/типу/минимальному score, сортировку по score/цене/площади/источнику/названию, открытие исходной ссылки и карточки. Новые поля остаются частью существующей схемы, отдельная миграция не требуется. Windows CI run 47383135439 ожидает завершения.
+
+
+### Завершение этапа 026 — геозоны и управление выдачей
+Application поддерживает несколько DealRequestLocation на одну заявку; Include-зоны объединяются по OR, совпадение с любой Exclude-зоной исключает запись. DealRequestMatchFilter поддерживает minimum score, SourceName, ResultKind и сортировку по score/price/area/source/title с null-last для цены/площади. WPF даёт редактор геозон, фильтры и сортировку, переход к исходному URL и подробной карточке результата. CI run 47383787627 подтвердил Release Build (0 warnings / 0 errors), 56/56 тестов и отсутствие pending EF model changes.
