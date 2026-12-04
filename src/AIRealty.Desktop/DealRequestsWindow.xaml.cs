@@ -141,7 +141,8 @@ public partial class DealRequestsWindow : Window
             RequestsDataGrid.SelectedItem = RequestsDataGrid.Items
                 .Cast<RequestGridRow>().FirstOrDefault(x => x.Id == requestId);
             WorkspaceStatusTextBlock.Text = $"Заявка #{requestId} создана";
-            MatchSummaryTextBlock.Text = "Заявка создана. Нажмите «Подобрать объекты».";\n            _locationZones.Clear();
+            MatchSummaryTextBlock.Text = "Заявка создана. Нажмите «Подобрать объекты».";
+            _locationZones.Clear();
             MatchesDataGrid.ItemsSource = null;
         }
         catch (FormatException exception)
