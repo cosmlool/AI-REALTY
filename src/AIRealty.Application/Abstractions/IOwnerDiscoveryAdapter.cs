@@ -4,7 +4,7 @@ namespace AIRealty.Application.Abstractions;
 
 public interface IOwnerDiscoveryAdapter : ISourceAdapterDescriptor
 {
-    Task<IReadOnlyList<OwnerDiscoveryRecord>> DiscoverAsync(
+    Task<DiscoveryPage<OwnerDiscoveryRecord>> DiscoverAsync(
         OwnerDiscoveryRequest request,
         CancellationToken cancellationToken);
 }
