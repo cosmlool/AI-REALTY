@@ -191,6 +191,52 @@ public sealed class OwnerDiscoveryServiceTests
         Assert.Equal(2, await db.OwnerLeads.CountAsync());
     }
 
+
+    [Fact]
+    public async Task ResetsOwnerCursorWhenSearchScopeChanges()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = await AddSourceAsync(db);
+        var adapter = new FakeOwnerAdapter();
+        adapter.Pages.Enqueue(new DiscoveryPage<OwnerDiscoveryRecord>(adapter.Records, "owner-office-page-2", true, []));
+        adapter.Pages.Enqueue(new DiscoveryPage<OwnerDiscoveryRecord>([], null, false, []));
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
+        await service.DiscoverAsync(source.Id, "арендодатель", "Москва", CancellationToken.None);
+        var previousScope = (await db.Sources.SingleAsync()).OwnerDiscoveryCursorScope;
+        var result = await service.DiscoverAsync(source.Id, "собственник", "Москва", CancellationToken.None);
+        Assert.Equal("Completed", result.Status);
+        Assert.Equal(new string?[] { null, null }, adapter.RequestCursors);
+        var updatedSource = await db.Sources.SingleAsync();
+        Assert.Null(updatedSource.OwnerDiscoveryCursor);
+        Assert.NotEqual(previousScope, updatedSource.OwnerDiscoveryCursorScope);
+    }
+
+    [Fact]
+    public async Task RejectsRepeatedOwnerCursorWithoutAdvancingSavedCursor()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = await AddSourceAsync(db);
+        var adapter = new FakeOwnerAdapter();
+        adapter.Pages.Enqueue(new DiscoveryPage<OwnerDiscoveryRecord>(adapter.Records, "stuck-owner-cursor", true, []));
+        adapter.Pages.Enqueue(new DiscoveryPage<OwnerDiscoveryRecord>([], "stuck-owner-cursor", true, []));
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
+        var first = await service.DiscoverAsync(source.Id, "арендодатель", "Москва", CancellationToken.None);
+        var second = await service.DiscoverAsync(source.Id, "арендодатель", "Москва", CancellationToken.None);
+        Assert.Equal("Completed", first.Status);
+        Assert.Equal("Failed", second.Status);
+        Assert.Equal(new string?[] { null, "stuck-owner-cursor" }, adapter.RequestCursors);
+        Assert.Equal("stuck-owner-cursor", (await db.Sources.SingleAsync()).OwnerDiscoveryCursor);
+        Assert.Single(await db.OwnerLeads.ToListAsync());
+    }
+
     private static async Task<Source> AddSourceAsync(AppDbContext db)
     {
         var source = new Source
