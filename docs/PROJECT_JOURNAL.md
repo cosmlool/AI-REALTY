@@ -919,3 +919,9 @@ AI-REALTY имеет два равноправных контура поиска
 ### Следующий шаг
 - Дождаться CI run 47368974301.
 - Получить подтверждённый официальный API/экспорт/разрешение для data.mos.ru или torgi.mos.ru, после чего реализовать первый адаптер через единый общий контракт.
+
+
+### Подтверждение CI этапа 019
+- Исправленный Windows CI run 47368974301 завершился success: Restore, Release Build, Test и Verify EF Core model snapshot — success.
+- SQLite migration test прошёл после исправления симуляции старой схемы без EF Down DropColumnOperation.
+- Этап 019 (миграция существующей SQLite БД, смена scope и защита от повторного cursor) закрыт.
