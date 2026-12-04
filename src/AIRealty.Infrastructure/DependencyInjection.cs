@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<IPropertyRecordDetailsService, PropertyRecordDetailsService>();
         services.AddScoped<IDealRequestMatchingService, DealRequestMatchingService>();
         services.AddScoped<IDealRequestWorkspaceService, DealRequestWorkspaceService>();
+        services.AddScoped<IDealRequestOfferService, DealRequestOfferService>();
         services.AddHostedService<DatabaseMigrationHostedService>();
         return services;
     }
