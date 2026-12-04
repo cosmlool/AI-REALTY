@@ -22,7 +22,7 @@ public sealed class OwnerDiscoveryServiceTests
         await db.Database.EnsureCreatedAsync();
         var source = await AddSourceAsync(db);
         var adapter = new FakeOwnerAdapter();
-        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
 
         var result = await service.DiscoverAsync(source.Id, "арендодатель", "Москва, Тверская, 1", CancellationToken.None);
 
@@ -50,7 +50,7 @@ public sealed class OwnerDiscoveryServiceTests
         await db.Database.EnsureCreatedAsync();
         var source = await AddSourceAsync(db);
         var adapter = new FakeOwnerAdapter();
-        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
 
         await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
         adapter.Records = [adapter.Records[0] with
@@ -85,7 +85,7 @@ public sealed class OwnerDiscoveryServiceTests
                 "registry-contact-42", null, "ООО Владелец", "ООО Владелец",
                 null, null, "Организация", "Карточка организации", null, DateTimeOffset.UtcNow)]
         };
-        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
 
         var first = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
         var second = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
@@ -119,7 +119,7 @@ public sealed class OwnerDiscoveryServiceTests
             SourceUrl = "javascript:alert(1)"
         };
         adapter.Records = [adapter.Records[0], sameName, noEvidence];
-        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
 
         var result = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
 
