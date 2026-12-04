@@ -154,8 +154,7 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
 
         var totalCount = await query.CountAsync(cancellationToken);
         var rows = await query
-            .OrderByDescending(x => x.LastSeenUtc)
-            .ThenBy(x => x.SourceId)
+            .OrderBy(x => x.SourceId)
             .ThenBy(x => x.ResultKind)
             .ThenBy(x => x.RecordId)
             .Skip((page - 1) * pageSize)
