@@ -28,7 +28,7 @@ public sealed class PropertyDiscoveryServiceTests
         await db.SaveChangesAsync();
 
         var adapter = new FakePropertyAdapter();
-        var service = new PropertyDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+        var service = new PropertyDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
         var result = await service.DiscoverAsync(source.Id, "офис", CancellationToken.None);
 
         Assert.Equal("Completed", result.Status);
@@ -58,7 +58,7 @@ public sealed class PropertyDiscoveryServiceTests
         await db.SaveChangesAsync();
 
         var adapter = new FakePropertyAdapter();
-        var service = new PropertyDiscoveryService(db, new SourceAdapterCatalog([adapter]));
+        var service = new PropertyDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
         await service.DiscoverAsync(source.Id, null, CancellationToken.None);
         adapter.Record = adapter.Record with { RawJson = """{"version":2}""", DisplayName = "Бизнес-центр 2" };
         var result = await service.DiscoverAsync(source.Id, null, CancellationToken.None);
