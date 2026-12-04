@@ -77,9 +77,9 @@ public sealed class PropertyDiscoveryService(
                 throw new InvalidOperationException($"No property discovery adapter is registered for source '{source.Code}'.");
 
             var page = await adapter.DiscoverAsync(
-                new PropertyDiscoveryRequest(source.Id, source.ConfigurationJson, source.Cursor, searchText, 100),
+                new PropertyDiscoveryRequest(source.Id, source.ConfigurationJson, source.PropertyDiscoveryCursor, searchText, 100),
                 cancellationToken);
-            ValidatePage(page, source.Cursor);
+            ValidatePage(page, source.PropertyDiscoveryCursor);
             var records = page.Records;
             if (records.Count > 100)
                 throw new InvalidOperationException("The property discovery adapter returned more than the requested page size.");
@@ -175,8 +175,8 @@ public sealed class PropertyDiscoveryService(
                 }
             }
 
-            source.Cursor = page.HasMore ? page.NextCursor : null;
-            run.ContinuationCursor = source.Cursor;
+            source.PropertyDiscoveryCursor = page.HasMore ? page.NextCursor : null;
+            run.ContinuationCursor = source.PropertyDiscoveryCursor;
             run.ItemsReceived = records.Count;
             run.ItemsCreated = created;
             run.ItemsUpdated = updated;
@@ -193,7 +193,7 @@ public sealed class PropertyDiscoveryService(
 
             return new DiscoveryExecutionResult(run.Id, run.Status, records.Count, created, updated,
                 unchanged, rejected, page.Warnings.Concat(warnings).ToArray())
-            { HasMore = page.HasMore, NextCursor = source.Cursor };
+            { HasMore = page.HasMore, NextCursor = source.PropertyDiscoveryCursor };
         }
         catch (OperationCanceledException)
         {
