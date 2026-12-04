@@ -12,7 +12,9 @@ public sealed class Source
     public string? ConfigurationJson { get; set; }
     public string? Cursor { get; set; }
     public string? PropertyDiscoveryCursor { get; set; }
+    public string? PropertyDiscoveryCursorScope { get; set; }
     public string? OwnerDiscoveryCursor { get; set; }
+    public string? OwnerDiscoveryCursorScope { get; set; }
     public DateTimeOffset? LastAttemptUtc { get; set; }
     public DateTimeOffset? LastSuccessUtc { get; set; }
     public DateTimeOffset CreatedUtc { get; set; }
