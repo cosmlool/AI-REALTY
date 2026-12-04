@@ -102,7 +102,7 @@ public partial class MainWindow : Window
     private static string? GetComboValue(ComboBox comboBox)
     {
         if (comboBox.SelectedItem is ComboBoxItem item)
-            return EmptyToNull(item.Content?.ToString());
+            return EmptyToNull(item.Tag?.ToString() ?? item.Content?.ToString());
 
         return EmptyToNull(comboBox.Text);
     }
