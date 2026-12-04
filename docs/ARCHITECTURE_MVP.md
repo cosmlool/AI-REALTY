@@ -227,3 +227,10 @@ WPF экран использует `IUnifiedPropertySearchService` через s
 
 Сервис и UI расширены адресом и этажностью. CI run 47372337111 подтверждает предыдущую версию search service (Build, 47 tests, EF snapshot — success). CI run 47372879500 проверяет последние изменения; этап ещё не закрыт.
 
+### Реализованный единый поиск (этап 022)
+`IUnifiedPropertySearchService` объединяет `Listing` и `PropertyLead` в один SQL-backed query contract, сохраняя различие типов записей. Результат включает источник и исходный URL, географию и адрес, типы объекта/сделки, цену/валюту/период, площадь, этажность, статус и даты наблюдения. Фильтры применяются до Count/Skip/Take в SQLite. SQLite-совместимая сортировка — SourceId, ResultKind, RecordId; DateTimeOffset не используется в SQL ORDER BY.
+
+WPF экран использует service через scoped MainWindow и предоставляет русские фильтры и таблицу результатов с исходными HTTP(S)-ссылками. UI пока отображает первые 100 результатов, хотя Application service поддерживает Page/PageSize. Подробная карточка, просмотр ListingSnapshot и ContactEvidence, а также UI-навигация по страницам — следующий этап.
+
+Windows CI run 47373074238 подтверждает Release build без warnings/errors, 47/47 тестов и актуальный EF Core model snapshot. Этап 022 закрыт.
+
