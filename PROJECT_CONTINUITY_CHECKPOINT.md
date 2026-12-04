@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-04
-Версия документа: 1.13
-Статус: межпроцессная SQLite lease реализована; Windows CI повторно проверяется после исправления последнего тестового конструктора
+Версия документа: 1.14
+Статус: этап 017 (SQLite lease) прошёл Windows CI; этап 018 (пагинация discovery) реализован в коде, Windows CI ожидается
 
 ## Назначение
 
@@ -144,21 +144,22 @@ AI-REALTY — персональное Windows-приложение для по�
 5. После подтверждения условий выбрать первый разрешённый реальный источник и реализовать адаптер. Scheduler с пятиминутным целевым интервалом добавлять только после проверки лимитов источника.
 
 
-## Текущее состояние — этап 017 (исправление тестов отправлено, CI выполняется)
+## Подтверждённое завершение этапа 017
+- Windows CI run 47355735972 завершился success: Restore, Release Build, Test и Verify EF Core model snapshot — success.
+- Межпроцессная SQLite lease подключена к ListingCollection, PropertyDiscovery и OwnerDiscovery; heartbeat, потеря lease и release по OwnerToken реализованы.
+- Последнее исправление тестового конструктора — commit 5a74474ef1683f0417351b8fc86a27716b66fa6c.
 
-- Межпроцессная SQLite lease внедрена в ListingCollection, PropertyDiscovery и OwnerDiscovery.
-- CI run 47218526066 выявил 14 ошибок CS7036: старые тестовые вызовы не передавали ISourceExecutionLeaseManager.
-- Добавлен NoopSourceExecutionLeaseManager и исправлены три набора тестов. Реальный lease остаётся покрыт отдельным SQLite integration test.
-- Последний кодовый коммит: 1ff3805082eb2dde25308058d89b59f6a9307733.
-- Windows CI run 47353519409 выполняется; build, tests и EF snapshot check ещё не подтверждены. Этап не считать завершённым.
+## Текущее состояние — этап 018: безопасная пагинация discovery
+- Discovery adapters возвращают DiscoveryPage<T> с Records, NextCursor, HasMore и Warnings.
+- Property Discovery и Owner Discovery передают cursor адаптеру, проверяют страницу и сохраняют данные страницы + cursor + итог CollectionRun в одной SQLite-транзакции.
+- Курсоры двух discovery-capabilities независимы от Source.Cursor объявлений и друг от друга; каждый связан с хешем поискового scope.
+- При сбое/отмене данные страницы откатываются, cursor не продвигается. После последней страницы cursor очищается.
+- Добавлена миграция 20261204150000_AddIndependentDiscoveryCursors и обновлён EF snapshot.
+- Добавлены двухстраничные тесты обоих направлений и rollback-тесты для сохранения страницы.
+- CI этапа 018 пока не подтверждён; не объявлять этап завершённым до зелёного Windows workflow.
 
-## Следующий этап после зелёного CI
-- Пагинация Property Discovery и Owner Discovery: continuation cursor / hasMore, атомарное сохранение страницы и cursor, без продвижения cursor при сбое.
-
-
-## Последняя проверка этапа 017 — 2026-12-04
-- Windows CI run 47353519409 завершился failure на одном пропущенном аргументе ISourceExecutionLeaseManager в rollback-тесте OwnerDiscoveryServiceTests.
-- Вызов конструктора исправлен, добавлен NoopSourceExecutionLeaseManager.Instance.
-- Исправление находится в commit 5a74474ef1683f0417351b8fc86a27716b66fa6c.
-- Успешный CI для этого коммита ещё не подтверждён; этап 017 не закрыт.
-- Следующая задача после зелёного CI: безопасная пагинация Property Discovery и Owner Discovery с атомарным сохранением данных страницы и continuation cursor.
+## Следующий шаг
+1. Дождаться Windows CI этапа 018 и исправить ошибки, если появятся.
+2. Проверить миграцию на SQLite существующей БД через Database.MigrateAsync.
+3. Добавить тест сброса cursor при изменении поисковых параметров и проверки повторного cursor.
+4. После этого перейти к подключению первого разрешённого реального источника на основании актуальных официальных условий и API.
