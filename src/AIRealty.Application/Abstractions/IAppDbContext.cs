@@ -20,6 +20,8 @@ public interface IAppDbContext
     DbSet<AIAnalysis> AIAnalyses { get; }
     DbSet<CollectionRun> CollectionRuns { get; }
     DbSet<PropertyMatchCandidate> PropertyMatchCandidates { get; }
+    DbSet<DealRequestOffer> DealRequestOffers { get; }
+    DbSet<DealRequestOfferActivity> DealRequestOfferActivities { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     Task<IAppDbTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
     void ClearChangeTracker();
