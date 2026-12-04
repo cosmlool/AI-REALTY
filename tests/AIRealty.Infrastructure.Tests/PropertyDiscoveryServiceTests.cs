@@ -136,6 +136,56 @@ public sealed class PropertyDiscoveryServiceTests
         Assert.Null((await db.Sources.SingleAsync()).PropertyDiscoveryCursorScope);
     }
 
+
+    [Fact]
+    public async Task ResetsPropertyCursorWhenSearchScopeChanges()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = new Source { Code = "property-feed", DisplayName = "Property feed", AdapterKind = "PropertyDiscovery", SourceCategory = "MapCatalog", CreatedUtc = DateTimeOffset.UtcNow, UpdatedUtc = DateTimeOffset.UtcNow };
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+        var adapter = new FakePropertyAdapter();
+        adapter.Pages.Enqueue(new DiscoveryPage<PropertyDiscoveryRecord>([adapter.Record], "office-page-2", true, []));
+        adapter.Pages.Enqueue(new DiscoveryPage<PropertyDiscoveryRecord>([], null, false, []));
+        var service = new PropertyDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
+        await service.DiscoverAsync(source.Id, "офис", CancellationToken.None);
+        var previousScope = (await db.Sources.SingleAsync()).PropertyDiscoveryCursorScope;
+        var result = await service.DiscoverAsync(source.Id, "склад", CancellationToken.None);
+        Assert.Equal("Completed", result.Status);
+        Assert.Equal(new string?[] { null, null }, adapter.RequestCursors);
+        var updatedSource = await db.Sources.SingleAsync();
+        Assert.Null(updatedSource.PropertyDiscoveryCursor);
+        Assert.NotEqual(previousScope, updatedSource.PropertyDiscoveryCursorScope);
+    }
+
+    [Fact]
+    public async Task RejectsRepeatedPropertyCursorWithoutAdvancingSavedCursor()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = new Source { Code = "property-feed", DisplayName = "Property feed", AdapterKind = "PropertyDiscovery", SourceCategory = "MapCatalog", CreatedUtc = DateTimeOffset.UtcNow, UpdatedUtc = DateTimeOffset.UtcNow };
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+        var adapter = new FakePropertyAdapter();
+        adapter.Pages.Enqueue(new DiscoveryPage<PropertyDiscoveryRecord>([adapter.Record], "stuck-cursor", true, []));
+        adapter.Pages.Enqueue(new DiscoveryPage<PropertyDiscoveryRecord>([adapter.Record with { ExternalRecordId = "object-2", SourceUrl = "https://example.test/property/2" }], "stuck-cursor", true, []));
+        var service = new PropertyDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
+        var first = await service.DiscoverAsync(source.Id, "офис", CancellationToken.None);
+        var second = await service.DiscoverAsync(source.Id, "офис", CancellationToken.None);
+        Assert.Equal("Completed", first.Status);
+        Assert.Equal("Failed", second.Status);
+        Assert.Equal(new string?[] { null, "stuck-cursor" }, adapter.RequestCursors);
+        Assert.Equal("stuck-cursor", (await db.Sources.SingleAsync()).PropertyDiscoveryCursor);
+        Assert.Single(await db.PropertyLeads.ToListAsync());
+    }
+
     private sealed class FailOnSaveChangesInterceptor : SaveChangesInterceptor
     {
         private int _saveCount;
