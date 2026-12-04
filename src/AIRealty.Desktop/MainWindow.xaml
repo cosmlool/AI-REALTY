@@ -104,8 +104,8 @@
                         </StackPanel>
                     </WrapPanel>
                     <WrapPanel VerticalAlignment="Center">
-                        <CheckBox x:Name="HasContactCheckBox" Content="Есть контакт" IsThreeState="True" Margin="0,4,18,8" />
-                        <CheckBox x:Name="HasVerifiedContactCheckBox" Content="Контакт подтверждён" IsThreeState="True" Margin="0,4,18,8" />
+                        <CheckBox x:Name="HasContactCheckBox" Content="Есть контакт" IsThreeState="True" IsChecked="{x:Null}" Margin="0,4,18,8" />
+                        <CheckBox x:Name="HasVerifiedContactCheckBox" Content="Контакт подтверждён" IsThreeState="True" IsChecked="{x:Null}" Margin="0,4,18,8" />
                         <Button Content="Найти" Width="120" Height="32" Click="SearchButton_Click" />
                         <TextBlock x:Name="SearchStatusTextBlock" VerticalAlignment="Center" Foreground="#647386" Margin="14,0,0,0" />
                     </WrapPanel>
