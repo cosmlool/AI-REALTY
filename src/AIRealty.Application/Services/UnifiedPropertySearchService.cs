@@ -26,65 +26,73 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
         var page = Math.Max(1, filter.Page);
         var pageSize = Math.Clamp(filter.PageSize, 1, 100);
 
+        // Keep both branches as SQL-translatable anonymous projections until after UNION ALL.
+        // EF Core cannot apply a set operation after a client-side record constructor projection.
         var listingQuery =
             from listing in db.Listings.AsNoTracking()
             join source in db.Sources.AsNoTracking() on listing.SourceId equals source.Id
             where !listing.IsArchived
-            select new UnifiedPropertySearchResult(
-                "Listing",
-                listing.Id,
-                source.Id,
-                source.DisplayName,
-                listing.SourceUrl,
-                listing.Title,
-                listing.Region,
-                listing.City,
-                listing.District,
-                listing.PropertyType,
-                listing.DealType,
-                listing.PriceMinor,
-                listing.CurrencyCode,
-                listing.PricePeriod,
-                listing.AreaHundredthsSqm,
-                listing.ListingStatus,
-                (listing.PropertyId.HasValue && db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
-                    x.VerificationStatus != "Rejected")) ||
-                (listing.PropertyId.HasValue && db.PropertyContacts.Any(x => x.PropertyId == listing.PropertyId &&
-                    x.VerificationStatus != "Rejected")),
-                (listing.PropertyId.HasValue && db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
-                    x.VerificationStatus == "Verified")) ||
-                (listing.PropertyId.HasValue && db.PropertyContacts.Any(x => x.PropertyId == listing.PropertyId &&
-                    x.VerificationStatus == "Verified")),
-                listing.FirstSeenUtc,
-                listing.LastSeenUtc);
+            select new
+            {
+                ResultKind = "Listing",
+                RecordId = listing.Id,
+                SourceId = source.Id,
+                SourceName = source.DisplayName,
+                SourceUrl = listing.SourceUrl,
+                Title = listing.Title,
+                Region = listing.Region,
+                City = listing.City,
+                District = listing.District,
+                PropertyType = listing.PropertyType,
+                DealType = listing.DealType,
+                PriceMinor = listing.PriceMinor,
+                CurrencyCode = listing.CurrencyCode,
+                PricePeriod = listing.PricePeriod,
+                AreaHundredthsSqm = listing.AreaHundredthsSqm,
+                Status = listing.ListingStatus,
+                HasContact = listing.PropertyId.HasValue &&
+                    (db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
+                        x.VerificationStatus != "Rejected") ||
+                     db.PropertyContacts.Any(x => x.PropertyId == listing.PropertyId &&
+                        x.VerificationStatus != "Rejected")),
+                HasVerifiedContact = listing.PropertyId.HasValue &&
+                    (db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
+                        x.VerificationStatus == "Verified") ||
+                     db.PropertyContacts.Any(x => x.PropertyId == listing.PropertyId &&
+                        x.VerificationStatus == "Verified")),
+                FirstSeenUtc = listing.FirstSeenUtc,
+                LastSeenUtc = listing.LastSeenUtc
+            };
 
         var propertyLeadQuery =
             from lead in db.PropertyLeads.AsNoTracking()
             join source in db.Sources.AsNoTracking() on lead.SourceId equals source.Id
             where lead.PromotedPropertyId == null
-            select new UnifiedPropertySearchResult(
-                "PropertyLead",
-                lead.Id,
-                source.Id,
-                source.DisplayName,
-                lead.SourceUrl,
-                lead.DisplayName,
-                lead.Region,
-                lead.City,
-                lead.District,
-                lead.PropertyType,
-                null,
-                null,
-                null,
-                null,
-                lead.ApproxAreaHundredthsSqm,
-                lead.DiscoveryStatus,
-                db.OwnerLeads.Any(x => x.PropertyLeadId == lead.Id &&
+            select new
+            {
+                ResultKind = "PropertyLead",
+                RecordId = lead.Id,
+                SourceId = source.Id,
+                SourceName = source.DisplayName,
+                SourceUrl = lead.SourceUrl,
+                Title = lead.DisplayName,
+                Region = lead.Region,
+                City = lead.City,
+                District = lead.District,
+                PropertyType = lead.PropertyType,
+                DealType = (string?)null,
+                PriceMinor = (long?)null,
+                CurrencyCode = (string?)null,
+                PricePeriod = (string?)null,
+                AreaHundredthsSqm = lead.ApproxAreaHundredthsSqm,
+                Status = lead.DiscoveryStatus,
+                HasContact = db.OwnerLeads.Any(x => x.PropertyLeadId == lead.Id &&
                     x.VerificationStatus != "Rejected"),
-                db.OwnerLeads.Any(x => x.PropertyLeadId == lead.Id &&
+                HasVerifiedContact = db.OwnerLeads.Any(x => x.PropertyLeadId == lead.Id &&
                     x.VerificationStatus == "Verified"),
-                lead.FirstSeenUtc,
-                lead.LastSeenUtc);
+                FirstSeenUtc = lead.FirstSeenUtc,
+                LastSeenUtc = lead.LastSeenUtc
+            };
 
         var query = listingQuery.Concat(propertyLeadQuery);
 
@@ -145,7 +153,7 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
             query = query.Where(x => x.HasVerifiedContact == filter.HasVerifiedContact.Value);
 
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
+        var rows = await query
             .OrderByDescending(x => x.LastSeenUtc)
             .ThenBy(x => x.SourceId)
             .ThenBy(x => x.ResultKind)
@@ -153,6 +161,28 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
+
+        var items = rows.Select(x => new UnifiedPropertySearchResult(
+            x.ResultKind,
+            x.RecordId,
+            x.SourceId,
+            x.SourceName,
+            x.SourceUrl,
+            x.Title,
+            x.Region,
+            x.City,
+            x.District,
+            x.PropertyType,
+            x.DealType,
+            x.PriceMinor,
+            x.CurrencyCode,
+            x.PricePeriod,
+            x.AreaHundredthsSqm,
+            x.Status,
+            x.HasContact,
+            x.HasVerifiedContact,
+            x.FirstSeenUtc,
+            x.LastSeenUtc)).ToList();
 
         return new UnifiedPropertySearchPage(items, totalCount, page, pageSize);
     }
