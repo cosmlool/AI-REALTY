@@ -354,6 +354,6 @@ CI run 47383498759 обнаружил literal \\n в DealRequestsWindow.xaml.cs.
 - WPF workspace позволяет добавить выбранный результат подбора в предложения, менять статус, добавлять заметку и открывать историю.
 - Миграция `20261204170000_AddDealRequestOffers`; EF snapshot согласован с runtime model.
 - Исправления по итогам CI: добавлены индексы внешних ключей ListingId/PropertyLeadId; сортировка DateTimeOffset истории перенесена на клиент после чтения SQLite.
-- Подтверждающий Windows CI run 47388268938: Restore, Release Build, Test и EF Core model snapshot — success; Domain 3/3, Infrastructure 56/56 (всего 59/59), 0 ошибок сборки. https://github.com/cosmlool/AI-REALTY/actions/runs/47388268938.
+- Подтверждающий Windows CI run 47388673483: Restore, Release Build, Test и EF Core model snapshot — success; Domain 3/3, Infrastructure 56/56 (всего 59/59), 0 ошибок сборки. https://github.com/cosmlool/AI-REALTY/actions/runs/47388673483.
 - Этап 027 закрыт автоматической проверкой. Ручной запуск и визуальная проверка WPF на пользовательском Windows ПК остаются отдельным эксплуатационным тестом.
 - Следующий этап 028: расширить CRM-процесс — работа с предложением/контактами по объекту, назначение просмотра с датой/временем и напоминанием, а также фильтры по статусу и ближайшим действиям.
