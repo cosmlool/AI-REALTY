@@ -70,6 +70,7 @@ public sealed class ListingCollectionService(
         source.LastAttemptUtc = run.StartedUtc;
         await db.SaveChangesAsync(cancellationToken);
 
+        IAppDbTransaction? transaction = null;
         try
         {
             if (!source.IsEnabled)
@@ -85,6 +86,9 @@ public sealed class ListingCollectionService(
                     source.LastSuccessUtc,
                     100),
                 cancellationToken);
+
+            ValidateBatch(batch, source.Cursor);
+            transaction = await db.BeginTransactionAsync(cancellationToken);
 
             var created = 0;
             var updated = 0;
@@ -182,6 +186,9 @@ public sealed class ListingCollectionService(
             source.LastSuccessUtc = run.CompletedUtc;
             source.UpdatedUtc = run.CompletedUtc.Value;
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            await transaction.DisposeAsync();
+            transaction = null;
 
             return new CollectionExecutionResult(
                 run.Id, run.Status, run.ItemsReceived, created, updated, unchanged, rejected,
@@ -189,6 +196,14 @@ public sealed class ListingCollectionService(
         }
         catch (OperationCanceledException)
         {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                await transaction.DisposeAsync();
+            }
+
+            db.ClearChangeTracker();
+            run = await db.CollectionRuns.SingleAsync(x => x.Id == run.Id, CancellationToken.None);
             run.Status = "Cancelled";
             run.CompletedUtc = DateTimeOffset.UtcNow;
             run.ErrorSummary = "Collection was cancelled.";
@@ -197,6 +212,15 @@ public sealed class ListingCollectionService(
         }
         catch (Exception exception)
         {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                await transaction.DisposeAsync();
+            }
+
+            db.ClearChangeTracker();
+            run = await db.CollectionRuns.SingleAsync(x => x.Id == run.Id, CancellationToken.None);
+            source = await db.Sources.SingleAsync(x => x.Id == sourceId, CancellationToken.None);
             run.Status = "Failed";
             run.CompletedUtc = DateTimeOffset.UtcNow;
             run.ErrorSummary = Truncate(exception.Message, 1000);
@@ -205,6 +229,22 @@ public sealed class ListingCollectionService(
                 run.Id, run.Status, run.ItemsReceived, run.ItemsCreated, run.ItemsUpdated,
                 run.ItemsUnchanged, run.ItemsRejected, false, source.Cursor, Array.Empty<string>());
         }
+    }
+
+
+    private static void ValidateBatch(SourceFetchBatch batch, string? currentCursor)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        ArgumentNullException.ThrowIfNull(batch.Records);
+        ArgumentNullException.ThrowIfNull(batch.Warnings);
+        if (batch.Records.Count > 100)
+            throw new InvalidOperationException("The listing adapter returned more than the requested page size.");
+        if (batch.HasMore && string.IsNullOrWhiteSpace(batch.NextCursor))
+            throw new InvalidOperationException("A listing page marked HasMore must provide a continuation cursor.");
+        if (!batch.HasMore && batch.NextCursor is not null)
+            throw new InvalidOperationException("A final listing page must not provide a continuation cursor.");
+        if (batch.HasMore && string.Equals(batch.NextCursor, currentCursor, StringComparison.Ordinal))
+            throw new InvalidOperationException("The listing continuation cursor did not advance.");
     }
 
     private static void ApplyNormalizedFields(Listing listing, NormalizedListingFields fields)
