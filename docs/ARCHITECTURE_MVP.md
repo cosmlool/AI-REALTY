@@ -245,3 +245,7 @@ Application service `IDealRequestMatchingService` выполняет объяс�
 
 
 Безопасность сравнения бюджета: числовой диапазон сравнивается только если известная валюта и период цены совместимы с заявкой. Если валюты/периода не хватает или они отличаются, кандидат не отбрасывается по несопоставимой числовой сумме; критерий отражается в MissingCriteria и не даёт баллов.
+
+
+### Проверенный статус сопоставления заявок — этап 024
+Детерминированный Application matching service покрыт SQLite integration tests и зарегистрирован в DI. Итоговый Windows CI run 47377719767 подтвердил Release build без warnings/errors, Domain 3/3, Infrastructure 48/48 и отсутствие pending EF model changes. Результаты содержат explainable score, MatchReasons и MissingCriteria; UI заявок ещё не подключён.
