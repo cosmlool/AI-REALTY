@@ -178,23 +178,16 @@ public sealed class DealRequestMatchingService(IAppDbContext db) : IDealRequestM
             if (!candidate.PriceMinor.HasValue)
                 missing.Add("Не указана цена");
             else if (!string.IsNullOrWhiteSpace(request.CurrencyCode) &&
-                     !string.IsNullOrWhiteSpace(candidate.CurrencyCode) &&
                      !Same(request.CurrencyCode, candidate.CurrencyCode))
-                missing.Add("Валюта цены не совпадает с валютой заявки");
+                missing.Add("Валюта цены отсутствует или не совпадает с валютой заявки");
             else if (!string.IsNullOrWhiteSpace(request.PricePeriod) &&
-                     !string.IsNullOrWhiteSpace(candidate.PricePeriod) &&
                      !Same(request.PricePeriod, candidate.PricePeriod))
-                missing.Add("Период цены не совпадает с периодом заявки");
+                missing.Add("Период цены отсутствует или не совпадает с периодом заявки");
             else if ((request.BudgetMinMinor.HasValue &&
                       candidate.PriceMinor.Value < request.BudgetMinMinor.Value) ||
                      (request.BudgetMaxMinor.HasValue &&
                       candidate.PriceMinor.Value > request.BudgetMaxMinor.Value))
                 return null;
-            else if ((!string.IsNullOrWhiteSpace(request.CurrencyCode) &&
-                      string.IsNullOrWhiteSpace(candidate.CurrencyCode)) ||
-                     (!string.IsNullOrWhiteSpace(request.PricePeriod) &&
-                      string.IsNullOrWhiteSpace(candidate.PricePeriod)))
-                missing.Add("Не хватает валюты или периода для точного сравнения цены");
             else
             {
                 earned += BudgetWeight;
