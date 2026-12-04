@@ -43,12 +43,15 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
                 Region = listing.Region,
                 City = listing.City,
                 District = listing.District,
+                AddressText = listing.AddressText,
                 PropertyType = listing.PropertyType,
                 DealType = listing.DealType,
                 PriceMinor = listing.PriceMinor,
                 CurrencyCode = listing.CurrencyCode,
                 PricePeriod = listing.PricePeriod,
                 AreaHundredthsSqm = listing.AreaHundredthsSqm,
+                Floor = listing.Floor,
+                FloorsTotal = listing.FloorsTotal,
                 Status = listing.ListingStatus,
                 HasContact = listing.PropertyId.HasValue &&
                     (db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
@@ -79,12 +82,15 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
                 Region = lead.Region,
                 City = lead.City,
                 District = lead.District,
+                AddressText = lead.AddressText,
                 PropertyType = lead.PropertyType,
                 DealType = (string?)null,
                 PriceMinor = (long?)null,
                 CurrencyCode = (string?)null,
                 PricePeriod = (string?)null,
                 AreaHundredthsSqm = lead.ApproxAreaHundredthsSqm,
+                Floor = (string?)null,
+                FloorsTotal = (int?)null,
                 Status = lead.DiscoveryStatus,
                 HasContact = db.OwnerLeads.Any(x => x.PropertyLeadId == lead.Id &&
                     x.VerificationStatus != "Rejected"),
@@ -104,7 +110,8 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
                 (x.SourceUrl != null && x.SourceUrl.Contains(term)) ||
                 (x.Region != null && x.Region.Contains(term)) ||
                 (x.City != null && x.City.Contains(term)) ||
-                (x.District != null && x.District.Contains(term)));
+                (x.District != null && x.District.Contains(term)) ||
+                (x.AddressText != null && x.AddressText.Contains(term)));
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Region))
@@ -123,6 +130,12 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
         {
             var value = filter.District.Trim();
             query = query.Where(x => x.District != null && x.District.Contains(value));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.AddressText))
+        {
+            var value = filter.AddressText.Trim();
+            query = query.Where(x => x.AddressText != null && x.AddressText.Contains(value));
         }
 
         if (!string.IsNullOrWhiteSpace(filter.PropertyType))
@@ -171,12 +184,15 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
             x.Region,
             x.City,
             x.District,
+            x.AddressText,
             x.PropertyType,
             x.DealType,
             x.PriceMinor,
             x.CurrencyCode,
             x.PricePeriod,
             x.AreaHundredthsSqm,
+            x.Floor,
+            x.FloorsTotal,
             x.Status,
             x.HasContact,
             x.HasVerifiedContact,
