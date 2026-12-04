@@ -13,16 +13,19 @@ public partial class DealRequestsWindow : Window
     private readonly IDealRequestWorkspaceService _workspaceService;
     private readonly IDealRequestMatchingService _matchingService;
     private readonly IPropertyRecordDetailsService _detailsService;
+    private readonly IDealRequestOfferService _offerService;
     private readonly ObservableCollection<LocationDraft> _locationZones = [];
 
     public DealRequestsWindow(
         IDealRequestWorkspaceService workspaceService,
         IDealRequestMatchingService matchingService,
-        IPropertyRecordDetailsService detailsService)
+        IPropertyRecordDetailsService detailsService,
+        IDealRequestOfferService offerService)
     {
         _workspaceService = workspaceService;
         _matchingService = matchingService;
         _detailsService = detailsService;
+        _offerService = offerService;
         InitializeComponent();
         LocationZonesListBox.ItemsSource = _locationZones;
         Loaded += Window_Loaded;
@@ -54,6 +57,8 @@ public partial class DealRequestsWindow : Window
             PropertyTypeDisplay(x.PropertyType),
             x.Status)).ToList();
         WorkspaceStatusTextBlock.Text = $"Заявок: {requests.Count}";
+        if (RequestsDataGrid.SelectedItem is RequestGridRow selected)
+            await RefreshOffersAsync(selected.Id);
     }
 
     private async void AddClientButton_Click(object sender, RoutedEventArgs e)
@@ -215,6 +220,7 @@ public partial class DealRequestsWindow : Window
             MatchSummaryTextBlock.Text =
                 $"Заявка «{request.Title}»: найдено {result.TotalCount}. Показано: {result.Items.Count}.";
             WorkspaceStatusTextBlock.Text = "Подбор завершён";
+            await RefreshOffersAsync(request.Id);
         }
         catch (Exception exception)
         {
@@ -227,6 +233,130 @@ public partial class DealRequestsWindow : Window
             MatchesDataGrid.IsEnabled = true;
         }
     }
+
+    private async Task RefreshOffersAsync(long requestId)
+    {
+        var offers = await _offerService.GetOffersAsync(requestId);
+        OffersDataGrid.ItemsSource = offers.Select(x => new OfferGridRow(
+            x.Id, x.DealRequestId, x.ResultKind, x.RecordId, x.Status,
+            x.Title ?? "Без названия", x.SourceName ?? "—",
+            x.SavedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
+            StatusDisplay(x.Status))).ToList();
+    }
+
+    private async void SaveOfferButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RequestsDataGrid.SelectedItem is not RequestGridRow request ||
+            MatchesDataGrid.SelectedItem is not MatchGridRow match)
+        {
+            MessageBox.Show("Выберите заявку и результат подбора.", "Предложения",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var id = await _offerService.SaveAsync(request.Id, match.ResultKind, match.RecordId);
+            await RefreshOffersAsync(request.Id);
+            OffersDataGrid.SelectedItem = OffersDataGrid.Items.Cast<OfferGridRow>().FirstOrDefault(x => x.Id == id);
+            WorkspaceStatusTextBlock.Text = "Объект добавлен в предложения (повтор не создаёт дубликат)";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось добавить предложение: {exception.Message}", "Предложения",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void ChangeOfferStatusButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (OffersDataGrid.SelectedItem is not OfferGridRow offer)
+        {
+            MessageBox.Show("Выберите предложение в нижней таблице.", "Статус предложения",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var status = GetComboValue(OfferStatusComboBox);
+            if (status is null)
+                return;
+            await _offerService.ChangeStatusAsync(offer.Id, status, EmptyToNull(OfferNoteTextBox.Text));
+            OfferNoteTextBox.Clear();
+            await RefreshOffersAsync(offer.DealRequestId);
+            WorkspaceStatusTextBlock.Text = "Статус предложения обновлён";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(exception.Message, "Изменение статуса",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void AddOfferNoteButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (OffersDataGrid.SelectedItem is not OfferGridRow offer)
+        {
+            MessageBox.Show("Выберите предложение.", "Заметка",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            await _offerService.AddNoteAsync(offer.Id, OfferNoteTextBox.Text);
+            OfferNoteTextBox.Clear();
+            WorkspaceStatusTextBlock.Text = "Заметка сохранена в истории";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(exception.Message, "Заметка",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void OfferHistoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (OffersDataGrid.SelectedItem is not OfferGridRow offer)
+        {
+            MessageBox.Show("Выберите предложение.", "История",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var history = await _offerService.GetHistoryAsync(offer.Id);
+            var lines = history.Select(x =>
+            {
+                var status = x.PreviousStatus is null && x.NewStatus is null
+                    ? string.Empty
+                    : $" [{x.PreviousStatus ?? "—"} → {x.NewStatus ?? "—"}]";
+                return $"{x.OccurredUtc.ToLocalTime():dd.MM.yyyy HH:mm} · {x.ActivityType}{status}" +
+                       (string.IsNullOrWhiteSpace(x.Note) ? string.Empty : Environment.NewLine + x.Note);
+            });
+            MessageBox.Show(string.Join(Environment.NewLine + Environment.NewLine, lines),
+                "История предложения", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось загрузить историю: {exception.Message}", "История",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static string StatusDisplay(string status) => status switch
+    {
+        "New" => "Новое",
+        "Proposed" => "Предложено",
+        "Contacted" => "Связались",
+        "ViewingScheduled" => "Просмотр назначен",
+        "Viewed" => "Просмотр состоялся",
+        "Rejected" => "Отказ",
+        "Deal" => "Сделка",
+        _ => status
+    };
 
     private void OpenMatchSourceButton_Click(object sender, RoutedEventArgs e)
     {
@@ -383,6 +513,17 @@ public partial class DealRequestsWindow : Window
     {
         public string ScoreDisplay => $"{Score}/1000";
     }
+
+    private sealed record OfferGridRow(
+        long Id,
+        long DealRequestId,
+        string ResultKind,
+        long RecordId,
+        string Status,
+        string Title,
+        string SourceName,
+        string SavedDisplay,
+        string StatusDisplay);
 
     private sealed record LocationDraft(
         string MatchMode,
