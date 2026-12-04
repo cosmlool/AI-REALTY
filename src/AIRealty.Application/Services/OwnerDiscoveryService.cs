@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 using AIRealty.Application.Abstractions;
 using AIRealty.Application.Contracts;
 using AIRealty.Domain.Entities;
@@ -68,11 +70,14 @@ public sealed class OwnerDiscoveryService(
             if (!catalog.TryGetOwnerDiscoveryAdapter(source.Code, out var adapter) || adapter is null)
                 throw new InvalidOperationException($"No owner discovery adapter is registered for source '{source.Code}'.");
 
+            var cursorScope = HashScope(searchText, propertyAddress);
+            var requestCursor = source.OwnerDiscoveryCursorScope == cursorScope
+                ? source.OwnerDiscoveryCursor : null;
             var page = await adapter.DiscoverAsync(
-                new OwnerDiscoveryRequest(source.Id, source.ConfigurationJson, source.Cursor,
+                new OwnerDiscoveryRequest(source.Id, source.ConfigurationJson, requestCursor,
                     Clean(searchText), Clean(propertyAddress), 100),
                 cancellationToken);
-            ValidatePage(page, source.OwnerDiscoveryCursor);
+            ValidatePage(page, requestCursor);
             var records = page.Records;
             if (records.Count > 100)
                 throw new InvalidOperationException("The owner discovery adapter returned more than the requested page size.");
@@ -282,6 +287,7 @@ public sealed class OwnerDiscoveryService(
                 db.ContactEvidence.Add(item.Evidence);
             }
 
+            source.OwnerDiscoveryCursorScope = cursorScope;
             source.OwnerDiscoveryCursor = page.HasMore ? page.NextCursor : null;
             run.ContinuationCursor = source.OwnerDiscoveryCursor;
             run.ItemsReceived = records.Count;
@@ -340,6 +346,14 @@ public sealed class OwnerDiscoveryService(
     }
 
     private sealed record TrackedOwnerEvidence(OwnerLead Lead, Contact Contact, ContactEvidence Evidence);
+
+    private static string HashScope(string? searchText, string? propertyAddress)
+    {
+        var normalized = string.Join("\n",
+            (searchText ?? string.Empty).Trim().ToUpperInvariant(),
+            (propertyAddress ?? string.Empty).Trim().ToUpperInvariant());
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
+    }
 
     private static void ValidatePage<T>(DiscoveryPage<T> page, string? currentCursor)
     {
