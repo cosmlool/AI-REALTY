@@ -75,8 +75,30 @@ public sealed class UnifiedPropertySearchServiceTests
         });
         await db.SaveChangesAsync();
 
+        var listing = await db.Listings.SingleAsync();
+        var listingContact = new Contact
+        {
+            DisplayName = "Контакт объявления",
+            ContactType = "Company",
+            CreatedUtc = now,
+            UpdatedUtc = now
+        };
+        db.Contacts.Add(listingContact);
+        await db.SaveChangesAsync();
+        db.ContactListings.Add(new ContactListing
+        {
+            ContactId = listingContact.Id,
+            ListingId = listing.Id,
+            RelationshipType = "Advertiser",
+            Status = "Active",
+            CreatedUtc = now,
+            UpdatedUtc = now
+        });
+        await db.SaveChangesAsync();
+
         var service = new UnifiedPropertySearchService(db);
         var all = await service.SearchAsync(new UnifiedPropertySearchFilter());
+        var withContact = await service.SearchAsync(new UnifiedPropertySearchFilter { HasContact = true });
         var offices = await service.SearchAsync(new UnifiedPropertySearchFilter
         {
             City = "Москва",
@@ -89,6 +111,8 @@ public sealed class UnifiedPropertySearchServiceTests
 
         Assert.Equal(2, all.TotalCount);
         Assert.Equal(2, all.Items.Count);
+        Assert.Single(withContact.Items);
+        Assert.Equal("Listing", withContact.Items[0].ResultKind);
         Assert.Contains(all.Items, x => x.ResultKind == "Listing" &&
             x.SourceUrl == "https://example.test/listing/1");
         Assert.Contains(all.Items, x => x.ResultKind == "PropertyLead" &&
