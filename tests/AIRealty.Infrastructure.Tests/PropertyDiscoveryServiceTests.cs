@@ -5,6 +5,7 @@ using AIRealty.Domain.Entities;
 using AIRealty.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
 
 namespace AIRealty.Infrastructure.Tests;
@@ -101,6 +102,64 @@ public sealed class PropertyDiscoveryServiceTests
         Assert.Null((await db.Sources.SingleAsync()).PropertyDiscoveryCursor);
         Assert.Equal(new string?[] { null, "page-2" }, adapter.RequestCursors);
         Assert.Equal(2, await db.PropertyLeads.CountAsync());
+    }
+
+    [Fact]
+    public async Task RollsBackPropertyPageAndCursorWhenPageSaveFails()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var interceptor = new FailOnSaveChangesInterceptor();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .AddInterceptors(interceptor)
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = new Source
+        {
+            Code = "property-feed", DisplayName = "Property feed", AdapterKind = "PropertyDiscovery",
+            SourceCategory = "MapCatalog", CreatedUtc = DateTimeOffset.UtcNow, UpdatedUtc = DateTimeOffset.UtcNow
+        };
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+        interceptor.Arm(2);
+        var adapter = new FakePropertyAdapter();
+        adapter.Pages.Enqueue(new DiscoveryPage<PropertyDiscoveryRecord>([adapter.Record], "retry-page", true, []));
+        var service = new PropertyDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
+
+        var result = await service.DiscoverAsync(source.Id, null, CancellationToken.None);
+
+        Assert.Equal("Failed", result.Status);
+        Assert.Empty(await db.PropertyLeads.ToListAsync());
+        Assert.Null((await db.Sources.SingleAsync()).PropertyDiscoveryCursor);
+        Assert.Null((await db.Sources.SingleAsync()).PropertyDiscoveryCursorScope);
+    }
+
+    private sealed class FailOnSaveChangesInterceptor : SaveChangesInterceptor
+    {
+        private int _saveCount;
+        private int? _failOnSaveNumber;
+
+        public void Arm(int failOnSaveNumber)
+        {
+            _saveCount = 0;
+            _failOnSaveNumber = failOnSaveNumber;
+        }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var current = Interlocked.Increment(ref _saveCount);
+            if (_failOnSaveNumber == current)
+            {
+                _failOnSaveNumber = null;
+                throw new InvalidOperationException("Injected page persistence failure.");
+            }
+            return ValueTask.FromResult(result);
+        }
     }
 
     private sealed class FakePropertyAdapter : IPropertyDiscoveryAdapter
