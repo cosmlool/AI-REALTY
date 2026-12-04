@@ -929,6 +929,8 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
                     b.HasIndex("DealRequestId");
                     b.HasIndex("Status");
+                    b.HasIndex("ListingId");
+                    b.HasIndex("PropertyLeadId");
                     b.HasIndex("DealRequestId", "ListingId").IsUnique().HasFilter("ListingId IS NOT NULL");
                     b.HasIndex("DealRequestId", "PropertyLeadId").IsUnique().HasFilter("PropertyLeadId IS NOT NULL");
                     b.ToTable("DealRequestOffers", t =>
