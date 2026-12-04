@@ -1081,6 +1081,22 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AIRealty.Domain.Entities.DealRequestOffer", b =>
+                {
+                    b.HasOne("AIRealty.Domain.Entities.DealRequest", null).WithMany()
+                        .HasForeignKey("DealRequestId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("AIRealty.Domain.Entities.Listing", null).WithMany()
+                        .HasForeignKey("ListingId").OnDelete(DeleteBehavior.Restrict);
+                    b.HasOne("AIRealty.Domain.Entities.PropertyLead", null).WithMany()
+                        .HasForeignKey("PropertyLeadId").OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AIRealty.Domain.Entities.DealRequestOfferActivity", b =>
+                {
+                    b.HasOne("AIRealty.Domain.Entities.DealRequestOffer", null).WithMany()
+                        .HasForeignKey("DealRequestOfferId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                });
+
             modelBuilder.Entity("AIRealty.Domain.Entities.DealRequest", b =>
                 {
                     b.HasOne("AIRealty.Domain.Entities.Contact", null)
