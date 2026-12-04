@@ -34,7 +34,7 @@ public sealed class ListingCollectionServiceTests
 
         var adapter = new FakeListingAdapter();
         var catalog = new SourceAdapterCatalog([adapter]);
-        var service = new ListingCollectionService(db, catalog);
+        var service = new ListingCollectionService(db, catalog, NoopSourceExecutionLeaseManager.Instance);
 
         var first = await service.CollectNextPageAsync(source.Id, CancellationToken.None);
 
@@ -89,7 +89,7 @@ public sealed class ListingCollectionServiceTests
                 [new RawListingRecord(null, null, "{}", DateTimeOffset.UtcNow, null, null)],
                 "new-cursor", false, [])
         };
-        var service = new ListingCollectionService(db, new SourceAdapterCatalog([adapter]));
+        var service = new ListingCollectionService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
 
         var result = await service.CollectNextPageAsync(source.Id, CancellationToken.None);
 
@@ -129,7 +129,7 @@ public sealed class ListingCollectionServiceTests
                 null, false, [])
         };
 
-        var result = await new ListingCollectionService(db, new SourceAdapterCatalog([adapter]))
+        var result = await new ListingCollectionService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance)
             .CollectNextPageAsync(source.Id, CancellationToken.None);
 
         Assert.Equal("Completed", result.Status);
@@ -165,7 +165,7 @@ public sealed class ListingCollectionServiceTests
         await db.SaveChangesAsync();
 
         var adapter = new FakeListingAdapter { ThrowOnFetch = true };
-        var result = await new ListingCollectionService(db, new SourceAdapterCatalog([adapter]))
+        var result = await new ListingCollectionService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance)
             .CollectNextPageAsync(source.Id, CancellationToken.None);
 
         Assert.Equal("Failed", result.Status);
@@ -196,7 +196,7 @@ public sealed class ListingCollectionServiceTests
             ], "next", false, [])
         };
 
-        var result = await new ListingCollectionService(db, new SourceAdapterCatalog([adapter]))
+        var result = await new ListingCollectionService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance)
             .CollectNextPageAsync(source.Id, CancellationToken.None);
 
         Assert.Equal(1, result.ItemsCreated);
@@ -229,7 +229,7 @@ public sealed class ListingCollectionServiceTests
                 return new SourceFetchBatch([], "new-cursor", false, []);
             }
         };
-        var service = new ListingCollectionService(db, new SourceAdapterCatalog([adapter]));
+        var service = new ListingCollectionService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
         using var cts = new CancellationTokenSource();
         var collection = service.CollectNextPageAsync(source.Id, cts.Token);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -266,7 +266,7 @@ public sealed class ListingCollectionServiceTests
                 return new SourceFetchBatch([], null, false, []);
             }
         };
-        var service = new ListingCollectionService(db, new SourceAdapterCatalog([adapter]));
+        var service = new ListingCollectionService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
 
         var firstRun = service.CollectNextPageAsync(source.Id, CancellationToken.None);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
