@@ -21,7 +21,11 @@ public sealed record DiscoveryExecutionResult(
     int ItemsUpdated,
     int ItemsUnchanged,
     int ItemsRejected,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    public bool HasMore { get; init; }
+    public string? NextCursor { get; init; }
+}
 
 /// <summary>Persists discovered physical-property candidates without promoting them to verified Property records.</summary>
 public sealed class PropertyDiscoveryService(
@@ -64,6 +68,7 @@ public sealed class PropertyDiscoveryService(
         source.LastAttemptUtc = run.StartedUtc;
         await db.SaveChangesAsync(cancellationToken);
 
+        IAppDbTransaction? transaction = null;
         try
         {
             if (!source.IsEnabled)
@@ -71,9 +76,15 @@ public sealed class PropertyDiscoveryService(
             if (!catalog.TryGetPropertyDiscoveryAdapter(source.Code, out var adapter) || adapter is null)
                 throw new InvalidOperationException($"No property discovery adapter is registered for source '{source.Code}'.");
 
-            var records = await adapter.DiscoverAsync(
-                new PropertyDiscoveryRequest(source.Id, source.ConfigurationJson, null, searchText, 100),
+            var page = await adapter.DiscoverAsync(
+                new PropertyDiscoveryRequest(source.Id, source.ConfigurationJson, source.Cursor, searchText, 100),
                 cancellationToken);
+            ValidatePage(page, source.Cursor);
+            var records = page.Records;
+            if (records.Count > 100)
+                throw new InvalidOperationException("The property discovery adapter returned more than the requested page size.");
+
+            transaction = await db.BeginTransactionAsync(cancellationToken);
 
             var created = 0;
             var updated = 0;
@@ -164,6 +175,8 @@ public sealed class PropertyDiscoveryService(
                 }
             }
 
+            source.Cursor = page.HasMore ? page.NextCursor : null;
+            run.ContinuationCursor = source.Cursor;
             run.ItemsReceived = records.Count;
             run.ItemsCreated = created;
             run.ItemsUpdated = updated;
@@ -174,12 +187,23 @@ public sealed class PropertyDiscoveryService(
             source.LastSuccessUtc = run.CompletedUtc;
             source.UpdatedUtc = run.CompletedUtc.Value;
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            await transaction.DisposeAsync();
+            transaction = null;
 
             return new DiscoveryExecutionResult(run.Id, run.Status, records.Count, created, updated,
-                unchanged, rejected, warnings);
+                unchanged, rejected, page.Warnings.Concat(warnings).ToArray())
+            { HasMore = page.HasMore, NextCursor = source.Cursor };
         }
         catch (OperationCanceledException)
         {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                await transaction.DisposeAsync();
+            }
+            db.ClearChangeTracker();
+            run = await db.CollectionRuns.SingleAsync(x => x.Id == run.Id, CancellationToken.None);
             run.Status = "Cancelled";
             run.CompletedUtc = DateTimeOffset.UtcNow;
             run.ErrorSummary = "Discovery was cancelled.";
@@ -188,12 +212,31 @@ public sealed class PropertyDiscoveryService(
         }
         catch (Exception exception)
         {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+                await transaction.DisposeAsync();
+            }
+            db.ClearChangeTracker();
+            run = await db.CollectionRuns.SingleAsync(x => x.Id == run.Id, CancellationToken.None);
             run.Status = "Failed";
             run.CompletedUtc = DateTimeOffset.UtcNow;
             run.ErrorSummary = exception.Message.Length <= 1000 ? exception.Message : exception.Message[..1000];
             await db.SaveChangesAsync(CancellationToken.None);
             return new DiscoveryExecutionResult(run.Id, run.Status, run.ItemsReceived, 0, 0, 0, 0, []);
         }
+    }
+
+    private static void ValidatePage<T>(DiscoveryPage<T> page, string? currentCursor)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(page.Records);
+        if (page.HasMore && string.IsNullOrWhiteSpace(page.NextCursor))
+            throw new InvalidOperationException("A discovery page marked HasMore must provide a continuation cursor.");
+        if (!page.HasMore && page.NextCursor is not null)
+            throw new InvalidOperationException("A final discovery page must not provide a continuation cursor.");
+        if (page.HasMore && string.Equals(page.NextCursor, currentCursor, StringComparison.Ordinal))
+            throw new InvalidOperationException("The discovery continuation cursor did not advance.");
     }
 
     private static string? Clean(string? value) =>
