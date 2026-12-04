@@ -93,12 +93,12 @@ public sealed class PropertyDiscoveryServiceTests
         var first = await service.DiscoverAsync(source.Id, "офис", CancellationToken.None);
         Assert.True(first.HasMore);
         Assert.Equal("page-2", first.NextCursor);
-        Assert.Equal("page-2", (await db.Sources.SingleAsync()).Cursor);
+        Assert.Equal("page-2", (await db.Sources.SingleAsync()).PropertyDiscoveryCursor);
 
         var second = await service.DiscoverAsync(source.Id, "офис", CancellationToken.None);
         Assert.False(second.HasMore);
         Assert.Null(second.NextCursor);
-        Assert.Null((await db.Sources.SingleAsync()).Cursor);
+        Assert.Null((await db.Sources.SingleAsync()).PropertyDiscoveryCursor);
         Assert.Equal(new string?[] { null, "page-2" }, adapter.RequestCursors);
         Assert.Equal(2, await db.PropertyLeads.CountAsync());
     }
