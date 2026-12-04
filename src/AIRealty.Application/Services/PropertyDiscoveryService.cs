@@ -186,7 +186,7 @@ public sealed class PropertyDiscoveryService(
             run.ItemsUpdated = updated;
             run.ItemsUnchanged = unchanged;
             run.ItemsRejected = rejected;
-            run.Status = warnings.Count > 0 ? "CompletedWithWarnings" : "Completed";
+            run.Status = warnings.Count > 0 || page.Warnings.Count > 0 ? "CompletedWithWarnings" : "Completed";
             run.CompletedUtc = DateTimeOffset.UtcNow;
             source.LastSuccessUtc = run.CompletedUtc;
             source.UpdatedUtc = run.CompletedUtc.Value;
