@@ -24,6 +24,14 @@ public sealed record ContactCreateInput(
     string? Email,
     string ContactType);
 
+public sealed record DealRequestLocationInput(
+    string MatchMode,
+    string? Region,
+    string? City,
+    string? District,
+    string? AddressText,
+    IReadOnlyList<DealRequestLocationInput>? Locations = null);
+
 public sealed record DealRequestCreateInput(
     long ContactId,
     string Title,
