@@ -1,4 +1,5 @@
 using AIRealty.Application.Abstractions;
+using AIRealty.Application.Contracts;
 using AIRealty.Application.Services;
 using AIRealty.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
