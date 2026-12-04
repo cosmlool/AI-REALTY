@@ -168,6 +168,162 @@ public sealed class DealRequestMatchingServiceTests
     }
 
     [Fact]
+    public async Task MultipleIncludeZonesAreOrCombinedAndExclusionsTakePrecedence()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        var source = new Source
+        {
+            Code = "multi-zone-source",
+            DisplayName = "Основной источник",
+            AdapterKind = "Test",
+            SourceCategory = "Listings",
+            CreatedUtc = now,
+            UpdatedUtc = now
+        };
+        var client = new Contact
+        {
+            DisplayName = "Клиент",
+            ContactType = "Company",
+            CreatedUtc = now,
+            UpdatedUtc = now
+        };
+        db.AddRange(source, client);
+        await db.SaveChangesAsync();
+
+        var request = new DealRequest
+        {
+            ContactId = client.Id,
+            Title = "Москва или Химки, кроме ЦАО",
+            DealType = "Rent",
+            Status = "Active",
+            CreatedUtc = now,
+            UpdatedUtc = now
+        };
+        db.DealRequests.Add(request);
+        await db.SaveChangesAsync();
+
+        db.DealRequestLocations.AddRange(
+            new DealRequestLocation { DealRequestId = request.Id, MatchMode = "Include", City = "Москва", CreatedUtc = now },
+            new DealRequestLocation { DealRequestId = request.Id, MatchMode = "Include", City = "Химки", CreatedUtc = now },
+            new DealRequestLocation { DealRequestId = request.Id, MatchMode = "Exclude", District = "ЦАО", CreatedUtc = now });
+
+        var records = new[]
+        {
+            ("moscow-north", "Москва", "САО", 12_000_000L),
+            ("khimki", "Химки", "Московская область", 8_000_000L),
+            ("moscow-center", "Москва", "ЦАО", 15_000_000L),
+            ("other", "Балашиха", "Московская область", 7_000_000L)
+        };
+        foreach (var record in records)
+        {
+            db.Listings.Add(new Listing
+            {
+                SourceId = source.Id,
+                ExternalId = record.Item1,
+                SourceUrl = $"https://example.test/{record.Item1}",
+                Title = record.Item1,
+                City = record.Item2,
+                District = record.Item3,
+                DealType = "Rent",
+                ListingStatus = "Active",
+                PriceMinor = record.Item4,
+                CurrencyCode = "RUB",
+                PricePeriod = "Month",
+                FirstSeenUtc = now,
+                LastSeenUtc = now,
+                CreatedUtc = now,
+                UpdatedUtc = now
+            });
+        }
+        await db.SaveChangesAsync();
+
+        var service = new DealRequestMatchingService(db);
+        var result = await service.MatchAsync(request.Id);
+
+        Assert.Equal(2, result.TotalCount);
+        Assert.Contains(result.Items, x => x.SourceUrl == "https://example.test/moscow-north");
+        Assert.Contains(result.Items, x => x.SourceUrl == "https://example.test/khimki");
+    }
+
+    [Fact]
+    public async Task AppliesSourceAndKindFiltersAndSortsByPriceWithMissingPricesLast()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        var sourceA = new Source
+        {
+            Code = "sort-source-a", DisplayName = "Источник А", AdapterKind = "Test",
+            SourceCategory = "Listings", CreatedUtc = now, UpdatedUtc = now
+        };
+        var sourceB = new Source
+        {
+            Code = "sort-source-b", DisplayName = "Источник Б", AdapterKind = "Test",
+            SourceCategory = "Listings", CreatedUtc = now, UpdatedUtc = now
+        };
+        var client = new Contact
+        {
+            DisplayName = "Клиент", ContactType = "Company", CreatedUtc = now, UpdatedUtc = now
+        };
+        db.AddRange(sourceA, sourceB, client);
+        await db.SaveChangesAsync();
+
+        var request = new DealRequest
+        {
+            ContactId = client.Id, Title = "Любое помещение", DealType = "Rent",
+            Status = "Active", CreatedUtc = now, UpdatedUtc = now
+        };
+        db.DealRequests.Add(request);
+        await db.SaveChangesAsync();
+
+        db.Listings.AddRange(
+            new Listing
+            {
+                SourceId = sourceA.Id, ExternalId = "high", SourceUrl = "https://example.test/high",
+                Title = "Дорогой", DealType = "Rent", PriceMinor = 20_000_000,
+                CurrencyCode = "RUB", PricePeriod = "Month", ListingStatus = "Active",
+                FirstSeenUtc = now, LastSeenUtc = now, CreatedUtc = now, UpdatedUtc = now
+            },
+            new Listing
+            {
+                SourceId = sourceA.Id, ExternalId = "low", SourceUrl = "https://example.test/low",
+                Title = "Дешёвый", DealType = "Rent", PriceMinor = 10_000_000,
+                CurrencyCode = "RUB", PricePeriod = "Month", ListingStatus = "Active",
+                FirstSeenUtc = now, LastSeenUtc = now, CreatedUtc = now, UpdatedUtc = now
+            },
+            new Listing
+            {
+                SourceId = sourceB.Id, ExternalId = "unknown", SourceUrl = "https://example.test/unknown",
+                Title = "Без цены", DealType = "Rent", PriceMinor = null,
+                ListingStatus = "Active", FirstSeenUtc = now, LastSeenUtc = now,
+                CreatedUtc = now, UpdatedUtc = now
+            });
+        await db.SaveChangesAsync();
+
+        var service = new DealRequestMatchingService(db);
+        var result = await service.MatchAsync(request.Id, new DealRequestMatchFilter
+        {
+            SourceName = "Источник А",
+            ResultKind = "Listing",
+            SortBy = "PriceAscending"
+        });
+
+        Assert.Equal(2, result.TotalCount);
+        Assert.Equal("https://example.test/low", result.Items[0].SourceUrl);
+        Assert.Equal("https://example.test/high", result.Items[1].SourceUrl);
+    }
+
+    [Fact]
     public async Task ExcludeLocationAndMinimumScoreAreApplied()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
