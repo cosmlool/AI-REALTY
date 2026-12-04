@@ -5,6 +5,7 @@ using AIRealty.Domain.Entities;
 using AIRealty.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
 
 namespace AIRealty.Infrastructure.Tests;
@@ -277,6 +278,75 @@ public sealed class ListingCollectionServiceTests
 
         Assert.Equal("Completed", result.Status);
         Assert.Equal(1, await db.CollectionRuns.CountAsync());
+    }
+
+
+    [Fact]
+    public async Task RollsBackEntireListingPageWhenSnapshotPersistenceFails()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var interceptor = new FailOnSaveChangesInterceptor();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .AddInterceptors(interceptor)
+            .Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var source = CreateSource();
+        source.Cursor = "saved-cursor";
+        db.Sources.Add(source);
+        await db.SaveChangesAsync();
+
+        interceptor.Arm(failOnSaveNumber: 3);
+        var adapter = new FakeListingAdapter
+        {
+            Batch = new SourceFetchBatch(
+                [new RawListingRecord("atomic-1", "https://example.test/atomic/1",
+                    """{"title":"Тестовый объект"}""", DateTimeOffset.UtcNow, null, null)],
+                "next-cursor", true, [])
+        };
+        var service = new ListingCollectionService(
+            db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
+
+        var result = await service.CollectNextPageAsync(source.Id, CancellationToken.None);
+
+        Assert.Equal("Failed", result.Status);
+        Assert.Empty(await db.Listings.ToListAsync());
+        Assert.Empty(await db.ListingSnapshots.ToListAsync());
+        var savedSource = await db.Sources.SingleAsync();
+        Assert.Equal("saved-cursor", savedSource.Cursor);
+        Assert.Null(savedSource.LastSuccessUtc);
+        var run = await db.CollectionRuns.SingleAsync();
+        Assert.Equal("Failed", run.Status);
+        Assert.Contains("Injected failure", run.ErrorSummary);
+    }
+
+    private sealed class FailOnSaveChangesInterceptor : SaveChangesInterceptor
+    {
+        private int _saveCount;
+        private int? _failOnSaveNumber;
+
+        public void Arm(int failOnSaveNumber)
+        {
+            _saveCount = 0;
+            _failOnSaveNumber = failOnSaveNumber;
+        }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var current = Interlocked.Increment(ref _saveCount);
+            if (_failOnSaveNumber == current)
+            {
+                _failOnSaveNumber = null;
+                throw new InvalidOperationException("Injected failure during snapshot persistence.");
+            }
+
+            return ValueTask.FromResult(result);
+        }
     }
 
     private static Source CreateSource() => new()
