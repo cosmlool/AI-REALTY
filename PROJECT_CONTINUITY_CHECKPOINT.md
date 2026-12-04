@@ -143,11 +143,14 @@ AI-REALTY — персональное Windows-приложение для по�
 4. Продолжить проверку официального набора data.mos.ru: подтвердить актуальный dataset ID, дату обновления, лицензию, API/экспорт, поля и квоты. Не использовать исторические ID 523/1022 без официального подтверждения.
 5. После подтверждения условий выбрать первый разрешённый реальный источник и реализовать адаптер. Scheduler с пятиминутным целевым интервалом добавлять только после проверки лимитов источника.
 
-## Текущее состояние — этап 017 (код в main, CI не подтверждён)
 
-- Межпроцессная SQLite lease реализована для ListingCollection, PropertyDiscovery и OwnerDiscovery.
-- Последний коммит с кодом и тестом: 1005ec300497413dd6c38cda08fa18a7e29b7f33; архитектурное решение ADR-004 добавлено коммитом 6a0559b14d55788811faff46f98132a609e1b1d5.
-- Миграция: 20261204120000_AddSourceExecutionLeases. Heartbeat TTL 3 минуты / интервал 1 минута; отдельный DbContext через IDbContextFactory; отмена при потере lease; release по OwnerToken.
-- CI run 47217932781 выявил CS0236 в инициализации heartbeat. Исправлено в cabe2c0; затем дополнительно исправлен OwnerToken в DELETE и уточнён тест.
-- Для исправленного HEAD новый Windows CI run пока не обнаружен. Не считать этап завершённым до зелёного CI.
-- Следующий технический этап после проверки: discovery pagination с атомарным commit/rollback cursor.
+## Текущее состояние — этап 017 (исправление тестов отправлено, CI выполняется)
+
+- Межпроцессная SQLite lease внедрена в ListingCollection, PropertyDiscovery и OwnerDiscovery.
+- CI run 47218526066 выявил 14 ошибок CS7036: старые тестовые вызовы не передавали ISourceExecutionLeaseManager.
+- Добавлен NoopSourceExecutionLeaseManager и исправлены три набора тестов. Реальный lease остаётся покрыт отдельным SQLite integration test.
+- Последний кодовый коммит: 1ff3805082eb2dde25308058d89b59f6a9307733.
+- Windows CI run 47353519409 выполняется; build, tests и EF snapshot check ещё не подтверждены. Этап не считать завершённым.
+
+## Следующий этап после зелёного CI
+- Пагинация Property Discovery и Owner Discovery: continuation cursor / hasMore, атомарное сохранение страницы и cursor, без продвижения cursor при сбое.
