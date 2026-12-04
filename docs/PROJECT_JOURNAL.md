@@ -1153,3 +1153,13 @@ AI-REALTY имеет два равноправных контура поиска
 - Добавлен `using AIRealty.Application.Contracts;` в `DependencyInjection.cs`.
 - Исправляющий коммит: `4e60dc14579a659a59eb36c02cfa42a5d30cfe57`.
 - Повторный Windows CI run `47379175919` выполняется; тесты и итоговая проверка ещё не подтверждены.
+
+
+### Итоговая проверка этапа 025
+- Исправляющий DI-коммит `4e60dc14579a659a59eb36c02cfa42a5d30cfe57` включает импорт `AIRealty.Application.Contracts` для регистрации workspace interface.
+- Windows CI run `47379175919` завершился success на кодовом HEAD `4e60dc14579a659a59eb36c02cfa42a5d30cfe57`.
+- Restore — success; Release Build — success, 0 warnings / 0 errors.
+- Domain tests: 3/3; Infrastructure tests: 50/50; всего 53/53.
+- Verify EF Core model snapshot — success: pending model changes отсутствуют.
+- Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47379175919.
+- Этап 025 закрыт по результатам сборки и автоматических тестов. Ручной интерактивный запуск WPF на пользовательском Windows ПК отдельно ещё не проверен.
