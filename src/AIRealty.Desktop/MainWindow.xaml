@@ -57,6 +57,10 @@
                             <TextBlock Text="Район" Foreground="#647386" />
                             <TextBox x:Name="DistrictTextBox" Height="30" />
                         </StackPanel>
+                        <StackPanel Width="190" Margin="0,0,12,8">
+                            <TextBlock Text="Адрес" Foreground="#647386" />
+                            <TextBox x:Name="AddressTextBox" Height="30" />
+                        </StackPanel>
                         <StackPanel Width="150" Margin="0,0,12,8">
                             <TextBlock Text="Тип объекта" Foreground="#647386" />
                             <ComboBox x:Name="PropertyTypeComboBox" Height="30" IsEditable="True">
@@ -125,6 +129,7 @@
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Тип записи" Binding="{Binding KindDisplay}" Width="150" />
                     <DataGridTextColumn Header="Объект / объявление" Binding="{Binding Title}" Width="2*" />
+                    <DataGridTextColumn Header="Адрес" Binding="{Binding AddressText}" Width="2*" />
                     <DataGridTextColumn Header="Источник" Binding="{Binding SourceName}" Width="150" />
                     <DataGridTextColumn Header="Город" Binding="{Binding City}" Width="110" />
                     <DataGridTextColumn Header="Район" Binding="{Binding District}" Width="100" />
@@ -132,6 +137,7 @@
                     <DataGridTextColumn Header="Сделка" Binding="{Binding DealType}" Width="80" />
                     <DataGridTextColumn Header="Цена" Binding="{Binding PriceDisplay}" Width="120" />
                     <DataGridTextColumn Header="Площадь" Binding="{Binding AreaDisplay}" Width="100" />
+                    <DataGridTextColumn Header="Этаж" Binding="{Binding FloorDisplay}" Width="90" />
                     <DataGridTextColumn Header="Контакт" Binding="{Binding ContactDisplay}" Width="110" />
                     <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="100" />
                     <DataGridTemplateColumn Header="Исходная страница" Width="2*">
