@@ -145,7 +145,9 @@ public sealed class OwnerDiscoveryServiceTests
         await db.Database.EnsureCreatedAsync();
         var source = await AddSourceAsync(db);
         interceptor.Arm(failOnSaveNumber: 4);
-        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([new FakeOwnerAdapter()]), NoopSourceExecutionLeaseManager.Instance);
+        var adapter = new FakeOwnerAdapter();
+        adapter.Pages.Enqueue(new DiscoveryPage<OwnerDiscoveryRecord>(adapter.Records, "retry-this-page", true, []));
+        var service = new OwnerDiscoveryService(db, new SourceAdapterCatalog([adapter]), NoopSourceExecutionLeaseManager.Instance);
 
         var result = await service.DiscoverAsync(source.Id, null, null, CancellationToken.None);
 
@@ -157,6 +159,7 @@ public sealed class OwnerDiscoveryServiceTests
         Assert.Equal("Failed", run.Status);
         Assert.Contains("Injected failure", run.ErrorSummary);
         Assert.Null((await db.Sources.SingleAsync()).LastSuccessUtc);
+        Assert.Null((await db.Sources.SingleAsync()).Cursor);
     }
 
     [Fact]
