@@ -1205,3 +1205,13 @@ AI-REALTY имеет два равноправных контура поиска
 - Удалён буквальный escape и восстановлен обычный перенос строки перед очисткой списка геозон.
 - Коммит исправления: `de29159f454e19c143e6118c77d3534f952a7017`.
 - Требуется ещё один полный Windows CI; этап остаётся в работе.
+
+
+### Завершение этапа 026 — проверено Windows CI
+- После исправления контракта и WPF code-behind код на коммите `de29159f454e19c143e6118c77d3534f952a7017` прошёл полный Windows CI; подтверждающий run на том же кодовом состоянии с актуальными журналами: `47383787627`, HEAD `9774209f09a7d03b1f806d4dfeb622d48624c1dc`.
+- Restore — success.
+- Release Build — success, 0 warnings / 0 errors.
+- Domain tests — 3/3; Infrastructure tests — 53/53; всего 56/56.
+- Verify EF Core model snapshot — success: `No changes have been made to the model since the last migration`.
+- Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47383787627.
+- Этап 026 закрыт по результатам сборки, автоматических тестов и EF snapshot check. Ручная проверка WPF-интерфейса на пользовательском Windows ПК остаётся отдельной эксплуатационной проверкой.
