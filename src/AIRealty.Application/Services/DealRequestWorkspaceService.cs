@@ -100,14 +100,33 @@ public sealed class DealRequestWorkspaceService(IAppDbContext db) : IDealRequest
             db.DealRequests.Add(request);
             await db.SaveChangesAsync(cancellationToken);
 
-            if (HasLocation(input))
+            var locations = input.Locations?
+                .Where(HasLocation)
+                .ToList();
+
+            if (locations is { Count: > 0 })
+            {
+                foreach (var location in locations)
+                {
+                    db.DealRequestLocations.Add(new DealRequestLocation
+                    {
+                        DealRequestId = request.Id,
+                        MatchMode = NormalizeMatchMode(location.MatchMode),
+                        Region = Optional(location.Region),
+                        City = Optional(location.City),
+                        District = Optional(location.District),
+                        AddressText = Optional(location.AddressText),
+                        CreatedUtc = now
+                    });
+                }
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            else if (HasLocation(input))
             {
                 db.DealRequestLocations.Add(new DealRequestLocation
                 {
                     DealRequestId = request.Id,
-                    MatchMode = string.Equals(input.LocationMatchMode, "Exclude", StringComparison.OrdinalIgnoreCase)
-                        ? "Exclude"
-                        : "Include",
+                    MatchMode = NormalizeMatchMode(input.LocationMatchMode),
                     Region = Optional(input.Region),
                     City = Optional(input.City),
                     District = Optional(input.District),
@@ -133,6 +152,15 @@ public sealed class DealRequestWorkspaceService(IAppDbContext db) : IDealRequest
         if (minimum is < 0 || maximum is < 0 || (minimum.HasValue && maximum.HasValue && minimum > maximum))
             throw new ArgumentException($"Проверьте диапазон: {label.ToLowerInvariant()} от не может превышать значение до.");
     }
+
+    private static bool HasLocation(DealRequestLocationInput input) =>
+        !string.IsNullOrWhiteSpace(input.Region) ||
+        !string.IsNullOrWhiteSpace(input.City) ||
+        !string.IsNullOrWhiteSpace(input.District) ||
+        !string.IsNullOrWhiteSpace(input.AddressText);
+
+    private static string NormalizeMatchMode(string? mode) =>
+        string.Equals(mode, "Exclude", StringComparison.OrdinalIgnoreCase) ? "Exclude" : "Include";
 
     private static bool HasLocation(DealRequestCreateInput input) =>
         !string.IsNullOrWhiteSpace(input.Region) ||
