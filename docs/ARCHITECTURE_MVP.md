@@ -249,3 +249,7 @@ Application service `IDealRequestMatchingService` выполняет объяс�
 
 ### Проверенный статус сопоставления заявок — этап 024
 Детерминированный Application matching service покрыт SQLite integration tests и зарегистрирован в DI. Итоговый Windows CI run 47377719767 подтвердил Release build без warnings/errors, Domain 3/3, Infrastructure 48/48 и отсутствие pending EF model changes. Результаты содержат explainable score, MatchReasons и MissingCriteria; UI заявок ещё не подключён.
+
+
+### WPF рабочее место заявок — этап 025 (в работе)
+Workspace service предоставляет создание клиентов и заявок, список сохранённых заявок и атомарную запись DealRequest + DealRequestLocation. WPF окно позволяет выбрать/создать клиента, создать заявку с параметрами сделки/объекта/бюджета/площади/географии и получить список подобранных Listing/PropertyLead с объяснимым score, причинами, missing criteria и source URL. Окно открывается из главной навигации в отдельном DI scope. Проверка последнего кода ожидает Windows CI run 47378799142.
