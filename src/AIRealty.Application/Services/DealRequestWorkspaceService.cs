@@ -94,27 +94,38 @@ public sealed class DealRequestWorkspaceService(IAppDbContext db) : IDealRequest
             UpdatedUtc = now
         };
 
-        db.DealRequests.Add(request);
-        await db.SaveChangesAsync(cancellationToken);
-
-        if (HasLocation(input))
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+        try
         {
-            db.DealRequestLocations.Add(new DealRequestLocation
-            {
-                DealRequestId = request.Id,
-                MatchMode = string.Equals(input.LocationMatchMode, "Exclude", StringComparison.OrdinalIgnoreCase)
-                    ? "Exclude"
-                    : "Include",
-                Region = Optional(input.Region),
-                City = Optional(input.City),
-                District = Optional(input.District),
-                AddressText = Optional(input.AddressText),
-                CreatedUtc = now
-            });
+            db.DealRequests.Add(request);
             await db.SaveChangesAsync(cancellationToken);
-        }
 
-        return request.Id;
+            if (HasLocation(input))
+            {
+                db.DealRequestLocations.Add(new DealRequestLocation
+                {
+                    DealRequestId = request.Id,
+                    MatchMode = string.Equals(input.LocationMatchMode, "Exclude", StringComparison.OrdinalIgnoreCase)
+                        ? "Exclude"
+                        : "Include",
+                    Region = Optional(input.Region),
+                    City = Optional(input.City),
+                    District = Optional(input.District),
+                    AddressText = Optional(input.AddressText),
+                    CreatedUtc = now
+                });
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return request.Id;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            db.ClearChangeTracker();
+            throw;
+        }
     }
 
     private static void ValidateRange(long? minimum, long? maximum, string label)
