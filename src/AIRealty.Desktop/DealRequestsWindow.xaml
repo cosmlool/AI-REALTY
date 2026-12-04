@@ -125,6 +125,14 @@
                                 <TextBox x:Name="RequestAddressTextBox" Height="30" />
                             </StackPanel>
                         </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button Content="Добавить геозону" Width="130" Height="28" Click="AddLocationButton_Click" />
+                            <Button Content="Удалить выбранную" Width="145" Height="28" Margin="8,0,0,0" Click="RemoveLocationButton_Click" />
+                            <TextBlock Text="Несколько включённых зон работают как ИЛИ; исключённые зоны отсекают совпадения."
+                                       Foreground="#647386" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        </StackPanel>
+                        <ListBox x:Name="LocationZonesListBox" Height="58" Margin="0,0,0,8"
+                                 DisplayMemberPath="DisplayText" />
                         <TextBlock Text="Дополнительные требования" Foreground="#647386" />
                         <TextBox x:Name="RequirementsTextBox" Height="48" AcceptsReturn="True" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" />
@@ -142,7 +150,43 @@
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                     <TextBlock Text="Подобранные объекты" FontSize="17" FontWeight="SemiBold" />
                     <TextBlock x:Name="MatchSummaryTextBlock" Text="Выберите заявку и нажмите «Подобрать объекты»."
-                               Foreground="#647386" Margin="0,4,0,0" />
+                               Foreground="#647386" Margin="0,4,0,6" />
+                    <WrapPanel>
+                        <StackPanel Width="130" Margin="0,0,10,4">
+                            <TextBlock Text="Минимальный балл" Foreground="#647386" />
+                            <TextBox x:Name="MinimumScoreTextBox" Text="0" Height="28" />
+                        </StackPanel>
+                        <StackPanel Width="180" Margin="0,0,10,4">
+                            <TextBlock Text="Источник содержит" Foreground="#647386" />
+                            <TextBox x:Name="SourceFilterTextBox" Height="28" />
+                        </StackPanel>
+                        <StackPanel Width="160" Margin="0,0,10,4">
+                            <TextBlock Text="Тип записи" Foreground="#647386" />
+                            <ComboBox x:Name="ResultKindFilterComboBox" Height="28" SelectedIndex="0">
+                                <ComboBoxItem Content="Все" Tag="" />
+                                <ComboBoxItem Content="Объявления" Tag="Listing" />
+                                <ComboBoxItem Content="Прямые объекты" Tag="PropertyLead" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Width="170" Margin="0,0,10,4">
+                            <TextBlock Text="Сортировка" Foreground="#647386" />
+                            <ComboBox x:Name="SortByComboBox" Height="28" SelectedIndex="0">
+                                <ComboBoxItem Content="Сначала лучшие" Tag="Score" />
+                                <ComboBoxItem Content="Цена: по возрастанию" Tag="PriceAscending" />
+                                <ComboBoxItem Content="Цена: по убыванию" Tag="PriceDescending" />
+                                <ComboBoxItem Content="Площадь: по возрастанию" Tag="AreaAscending" />
+                                <ComboBoxItem Content="Площадь: по убыванию" Tag="AreaDescending" />
+                                <ComboBoxItem Content="По источнику" Tag="Source" />
+                                <ComboBoxItem Content="По названию" Tag="Title" />
+                            </ComboBox>
+                        </StackPanel>
+                        <Button Content="Применить фильтры" Height="28" Width="140" Margin="0,18,8,4"
+                                Click="MatchButton_Click" />
+                        <Button Content="Открыть источник" Height="28" Width="125" Margin="0,18,8,4"
+                                Click="OpenMatchSourceButton_Click" />
+                        <Button Content="Карточка объекта" Height="28" Width="125" Margin="0,18,0,4"
+                                Click="OpenMatchDetailsButton_Click" />
+                    </WrapPanel>
                 </StackPanel>
                 <DataGrid x:Name="MatchesDataGrid" AutoGenerateColumns="False" IsReadOnly="True"
                           CanUserAddRows="False" HeadersVisibility="Column">
