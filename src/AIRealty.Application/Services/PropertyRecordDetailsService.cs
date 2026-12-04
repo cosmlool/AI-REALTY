@@ -167,8 +167,9 @@ public sealed class PropertyRecordDetailsService(IAppDbContext db) : IPropertyRe
         var contactRows = await db.Contacts.AsNoTracking()
             .Where(x => contactIds.Contains(x.Id))
             .ToListAsync(ct);
+        var propertyContactIds = links.Select(x => x.Id).ToArray();
         var evidenceRows = await db.ContactEvidence.AsNoTracking()
-            .Where(x => x.PropertyContactId != null && links.Select(y => y.Id).Contains(x.PropertyContactId.Value))
+            .Where(x => x.PropertyContactId != null && propertyContactIds.Contains(x.PropertyContactId.Value))
             .ToListAsync(ct);
         var sourceNames = await GetSourceNamesAsync(evidenceRows, ct);
 
