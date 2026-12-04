@@ -41,7 +41,10 @@ public sealed class UnifiedPropertySearchServiceTests
             Region = "Москва",
             City = "Москва",
             District = "ЦАО",
+            AddressText = "Тверская, 1",
             PropertyType = "Office",
+            Floor = "3",
+            FloorsTotal = 10,
             DealType = "Rent",
             ListingStatus = "Active",
             PriceMinor = 25000000,
@@ -61,6 +64,7 @@ public sealed class UnifiedPropertySearchServiceTests
             Region = "Москва",
             City = "Москва",
             District = "САО",
+            AddressText = "Ленинградский проспект, 10",
             PropertyType = "BusinessCenter",
             ApproxAreaHundredthsSqm = 50000,
             DiscoveryStatus = "New",
@@ -76,6 +80,7 @@ public sealed class UnifiedPropertySearchServiceTests
         var offices = await service.SearchAsync(new UnifiedPropertySearchFilter
         {
             City = "Москва",
+            AddressText = "Тверская",
             PropertyType = "Office",
             DealType = "Rent",
             MinPriceMinor = 20000000,
@@ -92,6 +97,9 @@ public sealed class UnifiedPropertySearchServiceTests
         Assert.Single(offices.Items);
         Assert.Equal("Listing", offices.Items[0].ResultKind);
         Assert.Equal(25000000, offices.Items[0].PriceMinor);
+        Assert.Equal("Тверская, 1", offices.Items[0].AddressText);
+        Assert.Equal("3", offices.Items[0].Floor);
+        Assert.Equal(10, offices.Items[0].FloorsTotal);
     }
 
     [Fact]
