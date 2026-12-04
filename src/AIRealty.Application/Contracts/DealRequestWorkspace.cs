@@ -29,8 +29,7 @@ public sealed record DealRequestLocationInput(
     string? Region,
     string? City,
     string? District,
-    string? AddressText,
-    IReadOnlyList<DealRequestLocationInput>? Locations = null);
+    string? AddressText);
 
 public sealed record DealRequestCreateInput(
     long ContactId,
@@ -48,7 +47,8 @@ public sealed record DealRequestCreateInput(
     string? Region,
     string? City,
     string? District,
-    string? AddressText);
+    string? AddressText,
+    IReadOnlyList<DealRequestLocationInput>? Locations = null);
 
 public interface IDealRequestWorkspaceService
 {
