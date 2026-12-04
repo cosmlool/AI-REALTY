@@ -76,10 +76,13 @@ public sealed class PropertyDiscoveryService(
             if (!catalog.TryGetPropertyDiscoveryAdapter(source.Code, out var adapter) || adapter is null)
                 throw new InvalidOperationException($"No property discovery adapter is registered for source '{source.Code}'.");
 
+            var cursorScope = HashScope(searchText);
+            var requestCursor = source.PropertyDiscoveryCursorScope == cursorScope
+                ? source.PropertyDiscoveryCursor : null;
             var page = await adapter.DiscoverAsync(
-                new PropertyDiscoveryRequest(source.Id, source.ConfigurationJson, source.PropertyDiscoveryCursor, searchText, 100),
+                new PropertyDiscoveryRequest(source.Id, source.ConfigurationJson, requestCursor, searchText, 100),
                 cancellationToken);
-            ValidatePage(page, source.PropertyDiscoveryCursor);
+            ValidatePage(page, requestCursor);
             var records = page.Records;
             if (records.Count > 100)
                 throw new InvalidOperationException("The property discovery adapter returned more than the requested page size.");
@@ -175,6 +178,7 @@ public sealed class PropertyDiscoveryService(
                 }
             }
 
+            source.PropertyDiscoveryCursorScope = cursorScope;
             source.PropertyDiscoveryCursor = page.HasMore ? page.NextCursor : null;
             run.ContinuationCursor = source.PropertyDiscoveryCursor;
             run.ItemsReceived = records.Count;
@@ -253,6 +257,12 @@ public sealed class PropertyDiscoveryService(
             builder.Port = -1;
         var result = builder.Uri.AbsoluteUri;
         return result.EndsWith('/') && builder.Path != "/" ? result.TrimEnd('/') : result;
+    }
+
+    private static string HashScope(string? searchText)
+    {
+        var normalized = (searchText ?? string.Empty).Trim().ToUpperInvariant();
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)));
     }
 
     private static string Hash(string? rawJson, string? externalId, string? sourceUrl)
