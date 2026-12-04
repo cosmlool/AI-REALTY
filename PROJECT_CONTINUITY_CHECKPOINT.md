@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
-Дата: 2026-12-03
-Версия документа: 1.12
-Статус: транзакционная запись OwnerDiscovery реализована; проверка Windows CI ожидается
+Дата: 2026-12-04
+Версия документа: 1.13
+Статус: межпроцессная SQLite lease реализована; Windows CI повторно проверяется после исправления последнего тестового конструктора
 
 ## Назначение
 
@@ -154,3 +154,11 @@ AI-REALTY — персональное Windows-приложение для по�
 
 ## Следующий этап после зелёного CI
 - Пагинация Property Discovery и Owner Discovery: continuation cursor / hasMore, атомарное сохранение страницы и cursor, без продвижения cursor при сбое.
+
+
+## Последняя проверка этапа 017 — 2026-12-04
+- Windows CI run 47353519409 завершился failure на одном пропущенном аргументе ISourceExecutionLeaseManager в rollback-тесте OwnerDiscoveryServiceTests.
+- Вызов конструктора исправлен, добавлен NoopSourceExecutionLeaseManager.Instance.
+- Исправление находится в commit 5a74474ef1683f0417351b8fc86a27716b66fa6c.
+- Успешный CI для этого коммита ещё не подтверждён; этап 017 не закрыт.
+- Следующая задача после зелёного CI: безопасная пагинация Property Discovery и Owner Discovery с атомарным сохранением данных страницы и continuation cursor.
