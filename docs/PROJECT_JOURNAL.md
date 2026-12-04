@@ -1247,7 +1247,7 @@ AI-REALTY имеет два равноправных контура поиска
 
 ### Завершение этапа 027 — проверено Windows CI
 - Исправлены все замечания CI: в EF snapshot добавлены связи и индексы nullable FK, миграция получила соответствующие индексы; сортировка истории по DateTimeOffset выполняется в памяти после SQLite-запроса.
-- Итоговый Windows CI run `47388268938` на кодовом состоянии после исправления snapshot: Restore — success; Release Build — success; Domain tests — 3/3; Infrastructure tests — 56/56; всего 59/59; Verify EF Core model snapshot — success (`No changes have been made to the model since the last migration`).
-- Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47388268938.
+- Итоговый Windows CI run `47388673483` на кодовом состоянии после исправления snapshot: Restore — success; Release Build — success; Domain tests — 3/3; Infrastructure tests — 56/56; всего 59/59; Verify EF Core model snapshot — success (`No changes have been made to the model since the last migration`).
+- Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47388673483.
 - Этап 027 закрыт. Ручная проверка WPF на Windows ПК не выполнялась.
 - Следующий этап 028: CRM-процесс просмотра и последующих действий — назначение даты/времени просмотра, напоминания, журнал следующего действия, фильтры по статусам и просроченным задачам.
