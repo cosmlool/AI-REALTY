@@ -811,3 +811,11 @@ AI-REALTY имеет два равноправных контура поиска
 - Обновлены ListingCollectionServiceTests, PropertyDiscoveryServiceTests и OwnerDiscoveryServiceTests: все тестовые конструкторы передают no-op lease manager. Сам механизм lease отдельно проверяется SourceExecutionLeaseTests через SQLite и независимые контексты.
 - Кодовые коммиты исправления: cf4ca9f, e3c24be, 07d86af, 1ff3805.
 - Windows CI run 47353519409 запущен для последнего тестового коммита; на момент записи job находится на checkout, build/test ещё не завершились. Этап 017 пока не закрыт.
+
+
+### 2026-12-04 — исправление последнего пропущенного тестового конструктора этапа 017
+- Проверен завершившийся Windows CI run 47353519409: Build упал с одной оставшейся ошибкой CS7036 в OwnerDiscoveryServiceTests.cs, тесте RollsBackContactAndOwnerLeadWhenEvidenceSaveFails. Вызов OwnerDiscoveryService не передавал ISourceExecutionLeaseManager.
+- Исправлен конструктор: тест использует NoopSourceExecutionLeaseManager.Instance. Реальная SQLite lease продолжает проверяться отдельным SourceExecutionLeaseTests.
+- Исправление отправлено в main коммитом 5a74474ef1683f0417351b8fc86a27716b66fa6c.
+- Новый Windows CI для этого коммита ещё не появился на момент обновления. Этап 017 остаётся незавершённым до успешных Restore, Release Build, Test и EF snapshot check.
+- Следующий шаг: дождаться и проверить CI; только после success начать пагинацию discovery.
