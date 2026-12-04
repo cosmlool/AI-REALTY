@@ -57,7 +57,8 @@ public sealed class UnifiedPropertySearchService(IAppDbContext db) : IUnifiedPro
                     (db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
                         x.VerificationStatus != "Rejected") ||
                      db.PropertyContacts.Any(x => x.PropertyId == listing.PropertyId &&
-                        x.VerificationStatus != "Rejected")),
+                        x.VerificationStatus != "Rejected")) ||
+                    db.ContactListings.Any(x => x.ListingId == listing.Id && x.Status != "Rejected"),
                 HasVerifiedContact = listing.PropertyId.HasValue &&
                     (db.OwnerLeads.Any(x => x.PropertyId == listing.PropertyId &&
                         x.VerificationStatus == "Verified") ||
