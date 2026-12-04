@@ -1191,3 +1191,10 @@ AI-REALTY имеет два равноправных контура поиска
 ### Проверка
 - Windows CI run `47383135439` выполняется на последнем кодовом коммите `03cdb27ee77867855d05270fa5527a9e2f23c2a3`.
 - Этап не закрывать до успешных Restore, Release Build, тестов и EF snapshot check.
+
+
+### Исправление контракта в этапе 026
+- Первый полный CI run `47383135439` выявил compile error: свойство `Locations` ошибочно оказалось на `DealRequestLocationInput`, а не на `DealRequestCreateInput`.
+- Контракт исправлен; `DealRequestLocationInput` теперь содержит только поля одной геозоны, а список `Locations` добавлен необязательным параметром к `DealRequestCreateInput`.
+- Исправляющий коммит: `878e2a647f62f3866f3b0e756fda73c3de38b99a`.
+- Требуется повторный полный Windows CI; этап остаётся в работе.
