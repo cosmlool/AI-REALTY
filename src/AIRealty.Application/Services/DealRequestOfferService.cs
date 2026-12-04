@@ -168,12 +168,12 @@ public sealed class DealRequestOfferService(IAppDbContext db) : IDealRequestOffe
 
     public async Task<IReadOnlyList<DealRequestOfferActivityItem>> GetHistoryAsync(long offerId,
         CancellationToken cancellationToken = default) =>
-        await db.DealRequestOfferActivities.AsNoTracking()
+        (await db.DealRequestOfferActivities.AsNoTracking()
             .Where(x => x.DealRequestOfferId == offerId)
-            .OrderBy(x => x.OccurredUtc).ThenBy(x => x.Id)
             .Select(x => new DealRequestOfferActivityItem(
                 x.Id, x.ActivityType, x.PreviousStatus, x.NewStatus, x.Note, x.OccurredUtc))
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken))
+        .OrderBy(x => x.OccurredUtc).ThenBy(x => x.Id).ToList();
 
     private static string NormalizeStatus(string status)
     {
