@@ -56,3 +56,17 @@ public sealed record DealRequestActionItem(
     DateTimeOffset? NextActionCompletedUtc,
     string? ViewingAddress);
 
+
+public sealed record DealRequestCalendarItem(
+    long OfferId,
+    long DealRequestId,
+    string EventType,
+    string Title,
+    string ClientName,
+    string? PropertyTitle,
+    string ResultKind,
+    long RecordId,
+    string Status,
+    DateTimeOffset OccurredUtc,
+    string? Address,
+    bool IsCompleted);
