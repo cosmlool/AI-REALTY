@@ -1276,3 +1276,11 @@ AI-REALTY имеет два равноправных контура поиска
 
 ### Проверка
 - Windows CI для этапа 028 ещё не завершён. Не закрывать этап до успешного Restore, Release Build, всех тестов и EF snapshot check.
+
+
+### Завершение этапа 028 — проверено Windows CI
+- Код этапа 028 проверен на коммите `e64334dd0802c359a95b0ac2fdac9d971a2c995d`.
+- Windows CI run `47537084389`: Restore — success; Release Build — success, 0 warnings / 0 errors; Domain tests — 3/3; Infrastructure tests — 59/59; всего 62/62; EF Core model snapshot — success (`No changes have been made to the model since the last migration`).
+- Ссылка: https://github.com/cosmlool/AI-REALTY/actions/runs/47537084389.
+- Этап 028 закрыт автоматической проверкой. Ручная проверка WPF на пользовательском Windows ПК не выполнялась.
+- Следующий этап 029: рабочий календарь риелтора — дневная/недельная группировка просмотров и задач, переходы к заявке/объекту; системные Windows уведомления рассмотреть отдельно после календаря.
