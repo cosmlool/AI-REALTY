@@ -308,7 +308,9 @@ public sealed class DealRequestOfferService(IAppDbContext db) : IDealRequestOffe
                     row.Status, reminder, row.ViewingAddress, false));
 
             if (row.NextActionDueUtc is { } due && row.NextActionCompletedUtc is null &&
-                !string.IsNullOrWhiteSpace(row.NextActionText) && due >= fromUtc && due < toUtc)
+                !string.IsNullOrWhiteSpace(row.NextActionText) &&
+                !(row.NextActionText == "Провести просмотр" && row.NextActionDueUtc == row.ViewingUtc) &&
+                due >= fromUtc && due < toUtc)
                 events.Add(new DealRequestCalendarItem(row.Id, row.DealRequestId, row.Title, "Task",
                     row.NextActionText, row.ClientName, row.PropertyTitle, row.ResultKind, row.RecordId,
                     row.Status, due, null, false));
