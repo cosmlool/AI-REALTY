@@ -62,6 +62,7 @@ public partial class CalendarWindow : Window
                 x.ResultKind,
                 x.RecordId,
                 x.Title,
+                x.RequestTitle,
                 x.ClientName,
                 x.PropertyTitle ?? "Без названия",
                 x.Status,
@@ -212,6 +213,7 @@ public partial class CalendarWindow : Window
         string ResultKind,
         long RecordId,
         string Title,
+        string RequestTitle,
         string ClientName,
         string PropertyTitle,
         string Status,
@@ -221,7 +223,5 @@ public partial class CalendarWindow : Window
         string DateDisplay,
         string Address,
         DateTimeOffset OccurredUtc)
-    {
-        public string RequestTitle => Title;
     }
 }
