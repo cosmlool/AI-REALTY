@@ -35,6 +35,7 @@ public partial class DealRequestsWindow : Window
     {
         await RefreshClientsAsync();
         await RefreshRequestsAsync();
+        await RefreshActionQueueAsync();
     }
 
     private async Task RefreshClientsAsync(long? selectId = null)
@@ -242,6 +243,162 @@ public partial class DealRequestsWindow : Window
             x.Title ?? "Без названия", x.SourceName ?? "—",
             x.SavedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
             StatusDisplay(x.Status))).ToList();
+    }
+
+    private async Task RefreshActionQueueAsync()
+    {
+        var items = await _offerService.GetActionQueueAsync(
+            GetComboValue(ActionStatusFilterComboBox),
+            OverdueOnlyCheckBox.IsChecked == true);
+        var now = DateTimeOffset.UtcNow;
+        ActionQueueDataGrid.ItemsSource = items.Select(x => new ActionQueueGridRow(
+            x.OfferId, x.DealRequestId, x.RequestTitle, x.ClientName,
+            x.PropertyTitle ?? "Без названия", x.Status, StatusDisplay(x.Status),
+            x.ViewingUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—",
+            x.NextActionText,
+            x.NextActionDueUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—",
+            x.ReminderUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—",
+            (x.NextActionDueUtc.HasValue && !x.NextActionCompletedUtc.HasValue && x.NextActionDueUtc < now) ||
+            (x.ReminderUtc.HasValue && x.ReminderUtc < now && x.ViewingUtc > now))).ToList();
+        var overdueCount = ((IEnumerable<ActionQueueGridRow>)ActionQueueDataGrid.ItemsSource)
+            .Count(x => x.IsOverdue);
+        WorkspaceStatusTextBlock.Text = overdueCount > 0
+            ? $"В работе: {items.Count}. Просрочено: {overdueCount}"
+            : $"В работе: {items.Count}. Просроченных задач нет";
+    }
+
+    private async void ScheduleViewingButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (OffersDataGrid.SelectedItem is not OfferGridRow offer)
+        {
+            MessageBox.Show("Выберите предложение, для которого назначается просмотр.", "Просмотр",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var viewing = ParseLocalDateTime(ViewingDatePicker, ViewingTimeTextBox, "Время просмотра");
+            DateTimeOffset? reminder = null;
+            if (ReminderDatePicker.SelectedDate.HasValue || !string.IsNullOrWhiteSpace(ReminderTimeTextBox.Text))
+                reminder = ParseLocalDateTime(ReminderDatePicker, ReminderTimeTextBox, "Время напоминания");
+
+            await _offerService.ScheduleViewingAsync(
+                offer.Id, viewing, EmptyToNull(ViewingAddressTextBox.Text), reminder);
+            await RefreshOffersAsync(offer.DealRequestId);
+            await RefreshActionQueueAsync();
+            WorkspaceStatusTextBlock.Text = "Просмотр назначен, напоминание добавлено в контроль задач";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(exception.Message, "Назначение просмотра",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void SetNextActionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (OffersDataGrid.SelectedItem is not OfferGridRow offer)
+        {
+            MessageBox.Show("Выберите предложение.", "Следующее действие",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            var due = ParseLocalDateTime(NextActionDatePicker, NextActionTimeTextBox, "Срок следующего действия");
+            await _offerService.SetNextActionAsync(offer.Id, NextActionTextBox.Text, due);
+            NextActionTextBox.Clear();
+            await RefreshOffersAsync(offer.DealRequestId);
+            await RefreshActionQueueAsync();
+            WorkspaceStatusTextBlock.Text = "Следующее действие поставлено в контроль задач";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(exception.Message, "Следующее действие",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void CompleteNextActionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (OffersDataGrid.SelectedItem is not OfferGridRow offer)
+        {
+            MessageBox.Show("Выберите предложение.", "Завершение задачи",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            await _offerService.CompleteNextActionAsync(offer.Id, EmptyToNull(OfferNoteTextBox.Text));
+            OfferNoteTextBox.Clear();
+            await RefreshOffersAsync(offer.DealRequestId);
+            await RefreshActionQueueAsync();
+            WorkspaceStatusTextBlock.Text = "Следующее действие отмечено выполненным";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(exception.Message, "Завершение задачи",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void RefreshActionQueueButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await RefreshActionQueueAsync();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось обновить список задач: {exception.Message}", "Контроль задач",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void OpenActionQueueItemButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ActionQueueDataGrid.SelectedItem is not ActionQueueGridRow selected)
+        {
+            MessageBox.Show("Выберите задачу в контрольном списке.", "Контроль задач",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var request = RequestsDataGrid.Items.Cast<RequestGridRow>()
+            .FirstOrDefault(x => x.Id == selected.DealRequestId);
+        if (request is null)
+        {
+            await RefreshRequestsAsync();
+            request = RequestsDataGrid.Items.Cast<RequestGridRow>()
+                .FirstOrDefault(x => x.Id == selected.DealRequestId);
+        }
+
+        if (request is null)
+        {
+            MessageBox.Show("Заявка не найдена или архивирована.", "Контроль задач",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        RequestsDataGrid.SelectedItem = request;
+        await RefreshOffersAsync(request.Id);
+        OffersDataGrid.SelectedItem = OffersDataGrid.Items.Cast<OfferGridRow>()
+            .FirstOrDefault(x => x.Id == selected.OfferId);
+    }
+
+    private static DateTimeOffset ParseLocalDateTime(DatePicker datePicker, TextBox timeTextBox, string fieldName)
+    {
+        if (!datePicker.SelectedDate.HasValue)
+            throw new FormatException($"{fieldName}: выберите дату.");
+        if (!TimeOnly.TryParseExact(timeTextBox.Text?.Trim(), "HH:mm",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            throw new FormatException($"{fieldName}: укажите время в формате ЧЧ:ММ.");
+
+        var local = DateTime.SpecifyKind(datePicker.SelectedDate.Value.Date.Add(time.ToTimeSpan()), DateTimeKind.Unspecified);
+        return new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local)).ToUniversalTime();
     }
 
     private async void SaveOfferButton_Click(object sender, RoutedEventArgs e)
@@ -513,6 +670,20 @@ public partial class DealRequestsWindow : Window
     {
         public string ScoreDisplay => $"{Score}/1000";
     }
+
+    private sealed record ActionQueueGridRow(
+        long OfferId,
+        long DealRequestId,
+        string RequestTitle,
+        string ClientName,
+        string PropertyTitle,
+        string Status,
+        string StatusDisplay,
+        string ViewingDisplay,
+        string? NextActionText,
+        string DueDisplay,
+        string ReminderDisplay,
+        bool IsOverdue);
 
     private sealed record OfferGridRow(
         long Id,
