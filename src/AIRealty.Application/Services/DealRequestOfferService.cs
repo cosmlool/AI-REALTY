@@ -260,6 +260,63 @@ public sealed class DealRequestOfferService(IAppDbContext db) : IDealRequestOffe
         return filtered;
     }
 
+    public async Task<IReadOnlyList<DealRequestCalendarItem>> GetCalendarAsync(
+        DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default)
+    {
+        if (fromUtc >= toUtc)
+            throw new ArgumentException("Начало календарного периода должно быть раньше окончания.", nameof(toUtc));
+
+        var rows = await (
+            from offer in db.DealRequestOffers.AsNoTracking()
+            join request in db.DealRequests.AsNoTracking() on offer.DealRequestId equals request.Id
+            join contact in db.Contacts.AsNoTracking() on request.ContactId equals contact.Id
+            join listing in db.Listings.AsNoTracking() on offer.ListingId equals listing.Id into listings
+            from listing in listings.DefaultIfEmpty()
+            join lead in db.PropertyLeads.AsNoTracking() on offer.PropertyLeadId equals lead.Id into leads
+            from lead in leads.DefaultIfEmpty()
+            where offer.ViewingUtc != null || offer.ReminderUtc != null ||
+                  offer.NextActionDueUtc != null
+            select new
+            {
+                offer.Id,
+                offer.DealRequestId,
+                request.Title,
+                ClientName = contact.DisplayName,
+                PropertyTitle = listing != null ? listing.Title : lead != null ? lead.DisplayName : null,
+                ResultKind = offer.ListingId.HasValue ? "Listing" : "PropertyLead",
+                RecordId = offer.ListingId ?? offer.PropertyLeadId!.Value,
+                offer.Status,
+                offer.ViewingUtc,
+                offer.ViewingAddress,
+                offer.ReminderUtc,
+                offer.NextActionText,
+                offer.NextActionDueUtc,
+                offer.NextActionCompletedUtc
+            }).ToListAsync(cancellationToken);
+
+        var events = new List<DealRequestCalendarItem>();
+        foreach (var row in rows)
+        {
+            if (row.ViewingUtc is { } viewing && viewing >= fromUtc && viewing < toUtc)
+                events.Add(new DealRequestCalendarItem(row.Id, row.DealRequestId, "Viewing",
+                    "Просмотр объекта", row.ClientName, row.PropertyTitle, row.ResultKind, row.RecordId,
+                    row.Status, viewing, row.ViewingAddress, false));
+
+            if (row.ReminderUtc is { } reminder && reminder >= fromUtc && reminder < toUtc)
+                events.Add(new DealRequestCalendarItem(row.Id, row.DealRequestId, "Reminder",
+                    "Напоминание о просмотре", row.ClientName, row.PropertyTitle, row.ResultKind, row.RecordId,
+                    row.Status, reminder, row.ViewingAddress, false));
+
+            if (row.NextActionDueUtc is { } due && row.NextActionCompletedUtc is null &&
+                !string.IsNullOrWhiteSpace(row.NextActionText) && due >= fromUtc && due < toUtc)
+                events.Add(new DealRequestCalendarItem(row.Id, row.DealRequestId, "Task",
+                    row.NextActionText, row.ClientName, row.PropertyTitle, row.ResultKind, row.RecordId,
+                    row.Status, due, null, false));
+        }
+
+        return events.OrderBy(x => x.OccurredUtc).ThenBy(x => x.EventType, StringComparer.Ordinal).ToList();
+    }
+
     public async Task<IReadOnlyList<DealRequestOfferItem>> GetOffersAsync(long dealRequestId,
         CancellationToken cancellationToken = default)
     {
