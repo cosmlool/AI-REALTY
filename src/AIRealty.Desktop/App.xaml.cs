@@ -31,6 +31,7 @@ public partial class App : WpfApplication
                 services.AddIntegrations();
                 services.AddScoped<MainWindow>();
                 services.AddScoped<DealRequestsWindow>();
+                services.AddScoped<CalendarWindow>();
             })
             .Build();
 
