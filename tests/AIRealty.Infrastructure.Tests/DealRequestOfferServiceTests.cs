@@ -94,6 +94,92 @@ public sealed class DealRequestOfferServiceTests
         Assert.Empty(await db.DealRequestOfferActivities.ToListAsync());
     }
 
+    [Fact]
+    public async Task SchedulesViewingAndTracksReminderAndAddress()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var (request, listing, _) = await SeedAsync(db);
+        var service = new DealRequestOfferService(db);
+        var offerId = await service.SaveAsync(request.Id, "Listing", listing.Id);
+        await service.ChangeStatusAsync(offerId, "Proposed");
+
+        var viewing = DateTimeOffset.UtcNow.AddDays(2);
+        var reminder = viewing.AddDays(-1);
+        await service.ScheduleViewingAsync(offerId, viewing, "Москва, ул. Тестовая, 10", reminder);
+
+        var offer = Assert.Single(await service.GetOffersAsync(request.Id));
+        Assert.Equal("ViewingScheduled", offer.Status);
+        Assert.NotNull(offer.ViewingUtc);
+        Assert.InRange(Math.Abs((offer.ViewingUtc!.Value - viewing).TotalSeconds), 0, 2);
+        Assert.Equal("Москва, ул. Тестовая, 10", offer.ViewingAddress);
+        Assert.NotNull(offer.ReminderUtc);
+
+        var queue = Assert.Single(await service.GetActionQueueAsync());
+        Assert.Equal(offerId, queue.OfferId);
+        Assert.Equal("Офис для клиента", queue.RequestTitle);
+        Assert.Equal("Клиент", queue.ClientName);
+        Assert.Equal("Провести просмотр", queue.NextActionText);
+        Assert.Empty(await service.GetActionQueueAsync("Rejected"));
+        Assert.Empty(await service.GetActionQueueAsync(overdueOnly: true));
+        Assert.Contains(await service.GetHistoryAsync(offerId), x => x.ActivityType == "ViewingScheduled");
+    }
+
+    [Fact]
+    public async Task TracksOverdueNextActionAndCompletion()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var (request, listing, _) = await SeedAsync(db);
+        var service = new DealRequestOfferService(db);
+        var offerId = await service.SaveAsync(request.Id, "Listing", listing.Id);
+
+        await service.SetNextActionAsync(offerId, "Позвонить клиенту", DateTimeOffset.UtcNow.AddMinutes(-5));
+        var overdue = Assert.Single(await service.GetActionQueueAsync(overdueOnly: true));
+        Assert.Equal("Позвонить клиенту", overdue.NextActionText);
+
+        await service.CompleteNextActionAsync(offerId, "Клиент ответил, ждём документы");
+        Assert.Empty(await service.GetActionQueueAsync(overdueOnly: true));
+        var history = await service.GetHistoryAsync(offerId);
+        Assert.Contains(history, x => x.ActivityType == "NextActionSet");
+        var completed = Assert.Single(history.Where(x => x.ActivityType == "NextActionCompleted"));
+        Assert.Contains("Клиент ответил", completed.Note);
+        var offer = Assert.Single(await service.GetOffersAsync(request.Id));
+        Assert.Null(offer.NextActionText);
+        Assert.NotNull(offer.NextActionCompletedUtc);
+    }
+
+    [Fact]
+    public async Task RejectsInvalidViewingTimesAndClosedOfferActions()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var (request, listing, _) = await SeedAsync(db);
+        var service = new DealRequestOfferService(db);
+        var offerId = await service.SaveAsync(request.Id, "Listing", listing.Id);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ScheduleViewingAsync(offerId, DateTimeOffset.UtcNow.AddDays(1), null, null));
+        await service.ChangeStatusAsync(offerId, "Proposed");
+        var viewing = DateTimeOffset.UtcNow.AddDays(1);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ScheduleViewingAsync(offerId, DateTimeOffset.UtcNow.AddMinutes(-1), null, null));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.ScheduleViewingAsync(offerId, viewing, null, viewing.AddMinutes(1)));
+        await service.ChangeStatusAsync(offerId, "Rejected");
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.SetNextActionAsync(offerId, "Позвонить", DateTimeOffset.UtcNow.AddDays(1)));
+    }
+
     private static async Task<(DealRequest Request, Listing Listing, PropertyLead Lead)> SeedAsync(AppDbContext db)
     {
         var now = DateTimeOffset.UtcNow;
