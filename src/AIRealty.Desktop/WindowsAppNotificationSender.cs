@@ -17,6 +17,7 @@ public sealed class NotificationActivationRouter
 public interface IWindowsAppNotificationSender
 {
     bool TrySend(DesktopNotificationCandidate notification);
+    bool TrySend(string title, string body);
 }
 
 public sealed class WindowsAppNotificationSender : IWindowsAppNotificationSender, IDisposable
@@ -100,7 +101,39 @@ public sealed class WindowsAppNotificationSender : IWindowsAppNotificationSender
                 .AddText(notification.Title)
                 .AddText(notification.Body)
                 .BuildNotification();
-            AppNotificationManager.Default.Show(toast);
+            return TryShow(toast);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to build a Windows app notification.");
+            return false;
+        }
+    }
+
+    public bool TrySend(string title, string body)
+    {
+        if (!_initialized) Initialize();
+        if (!_available) return false;
+
+        try
+        {
+            return TryShow(new AppNotificationBuilder()
+                .AddText(title)
+                .AddText(body)
+                .BuildNotification());
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to build a Windows test notification.");
+            return false;
+        }
+    }
+
+    private bool TryShow(AppNotification notification)
+    {
+        try
+        {
+            AppNotificationManager.Default.Show(notification);
             return true;
         }
         catch (Exception exception)
