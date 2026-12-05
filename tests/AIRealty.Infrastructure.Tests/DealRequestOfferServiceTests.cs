@@ -204,6 +204,7 @@ public sealed class DealRequestOfferServiceTests
         Assert.Equal(new[] { "Reminder", "Viewing", "Task" }, events.Select(x => x.EventType));
         Assert.All(events, x => Assert.Equal(offerId, x.OfferId));
         Assert.All(events, x => Assert.Equal(request.Id, x.DealRequestId));
+        Assert.Equal("Офис для клиента", events[0].RequestTitle);
         Assert.Equal("Подтвердить просмотр", events[2].Title);
         Assert.Equal("Москва, Тестовая улица, 1", events[1].Address);
         Assert.Empty(await service.GetCalendarAsync(start.AddDays(1), start.AddDays(2)));
