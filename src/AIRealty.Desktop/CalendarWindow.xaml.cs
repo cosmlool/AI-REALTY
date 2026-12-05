@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using AIRealty.Application.Contracts;
 using AIRealty.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -56,7 +57,7 @@ public partial class CalendarWindow : Window
             var selectedType = (EventTypeComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "All";
             var filtered = events.Where(x => selectedType == "All" || x.EventType == selectedType).ToList();
 
-            CalendarDataGrid.ItemsSource = filtered.Select(x => new CalendarGridRow(
+            var calendarRows = filtered.Select(x => new CalendarGridRow(
                 x.OfferId,
                 x.DealRequestId,
                 x.ResultKind,
@@ -72,6 +73,9 @@ public partial class CalendarWindow : Window
                 x.OccurredUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
                 x.Address ?? "—",
                 x.OccurredUtc)).ToList();
+            var calendarView = CollectionViewSource.GetDefaultView(calendarRows);
+            calendarView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CalendarGridRow.DateGroup)));
+            CalendarDataGrid.ItemsSource = calendarView;
 
             var viewings = filtered.Count(x => x.EventType == "Viewing");
             var reminders = filtered.Count(x => x.EventType == "Reminder");
@@ -222,5 +226,9 @@ public partial class CalendarWindow : Window
         string EventTypeDisplay,
         string DateDisplay,
         string Address,
-        DateTimeOffset OccurredUtc);
+        DateTimeOffset OccurredUtc)
+    {
+        public string DateGroup => OccurredUtc.ToLocalTime()
+            .ToString("dddd, dd MMMM yyyy", CultureInfo.GetCultureInfo("ru-RU"));
+    }
 }
