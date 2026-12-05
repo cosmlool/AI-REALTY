@@ -1,6 +1,5 @@
 using System.Windows;
 using AIRealty.Application.Contracts;
-using AIRealty.Desktop;
 
 namespace AIRealty.Desktop;
 
