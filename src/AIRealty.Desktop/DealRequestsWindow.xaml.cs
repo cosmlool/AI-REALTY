@@ -18,6 +18,9 @@ public partial class DealRequestsWindow : Window
     private readonly ObservableCollection<LocationDraft> _locationZones = [];
     private readonly DispatcherTimer _actionQueueTimer = new() { Interval = TimeSpan.FromMinutes(1) };
 
+    public long? InitialDealRequestId { get; set; }
+    public long? InitialOfferId { get; set; }
+
     public DealRequestsWindow(
         IDealRequestWorkspaceService workspaceService,
         IDealRequestMatchingService matchingService,
@@ -40,6 +43,17 @@ public partial class DealRequestsWindow : Window
         await RefreshClientsAsync();
         await RefreshRequestsAsync();
         await RefreshActionQueueAsync();
+        if (InitialDealRequestId is long requestId)
+        {
+            var request = RequestsDataGrid.Items.Cast<RequestGridRow>().FirstOrDefault(x => x.Id == requestId);
+            if (request is not null)
+            {
+                RequestsDataGrid.SelectedItem = request;
+                await RefreshOffersAsync(request.Id);
+                if (InitialOfferId is long offerId)
+                    OffersDataGrid.SelectedItem = OffersDataGrid.Items.Cast<OfferGridRow>().FirstOrDefault(x => x.Id == offerId);
+            }
+        }
         _actionQueueTimer.Start();
     }
 
