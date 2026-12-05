@@ -1,7 +1,7 @@
 # Архитектура AI-REALTY — MVP
 
 Дата: 2026-12-03
-Статус: этап 029 (рабочий календарь) реализован и проверен Windows CI run 47541421130; Release build без предупреждений/ошибок, 63/63 теста и EF snapshot check успешны
+Статус: этап 030 (системные уведомления Windows) реализован и проверен Windows CI run 47560147698; Release build без предупреждений/ошибок, 66/66 тестов и EF snapshot check успешны
 
 ## 1. Цель MVP
 
@@ -298,3 +298,13 @@ Application поддерживает несколько DealRequestLocation на
 - Системное действие «Провести просмотр» не отображается повторно как отдельная задача, когда совпадает со встречей по времени.
 - Новая таблица/миграция не добавлялась; используется текущая модель `DealRequestOffer`.
 - Windows CI `47541421130`: Release Build 0 warnings / 0 errors; Domain 3/3; Infrastructure 60/60; EF Core snapshot check success. Ручной визуальный запуск на Windows остаётся отдельной проверкой.
+
+## Этап 030 — системные уведомления Windows
+- Сущности DesktopNotificationSettings (единственная строка Id=1) и DesktopNotificationDelivery хранят пользовательские настройки и историю доставленных ключей; migration 20261205170000_AddDesktopNotifications.
+- DesktopNotificationService строит уведомления из DealRequestOffer: due reminder только пока просмотр ещё впереди; due task — пока действие не завершено и предложение не закрыто. Ключ включает offer/type/due timestamp, уже доставленные ключи не возвращаются.
+- SQLite provider не переводит relational comparisons для DateTimeOffset в SQL; поэтому сервис выбирает записи с заполненными датами, затем сравнивает UTC значения в памяти. Доставленные ключи отфильтровываются до ограничения партии.
+- WindowsAppNotificationSender использует Microsoft.Windows.AppNotifications.AppNotificationManager и AppNotificationBuilder из Windows App SDK 2.7.0. WPF target: net10.0-windows10.0.19041.0; WindowsPackageType=None.
+- DesktopNotificationBackgroundService выполняет первую проверку сразу при запуске и затем каждую минуту, пока Generic Host активен. После передачи toast в Windows сохраняет уникальный delivery key в SQLite.
+- Окно настроек позволяет включать/выключать систему целиком и отдельно напоминания о просмотрах/сроки задач; есть тестовая кнопка.
+- Только локальные app notifications при запущенном приложении. Push, запуск фонового процесса при закрытом приложении и Windows startup task не реализованы. Фактический показ зависит от настроек Windows и доступности Windows App Runtime; ручной визуальный тест на целевой машине остаётся.
+- Windows CI 47560147698: Restore success; Release Build 0 warnings / 0 errors; Domain 3/3; Infrastructure 63/63; total 66/66; EF Core snapshot check success.
