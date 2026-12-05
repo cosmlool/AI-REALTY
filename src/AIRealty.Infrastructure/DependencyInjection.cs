@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IDealRequestMatchingService, DealRequestMatchingService>();
         services.AddScoped<IDealRequestWorkspaceService, DealRequestWorkspaceService>();
         services.AddScoped<IDealRequestOfferService, DealRequestOfferService>();
+        services.AddScoped<IDesktopNotificationService, DesktopNotificationService>();
         services.AddHostedService<DatabaseMigrationHostedService>();
         return services;
     }
