@@ -198,6 +198,8 @@ public sealed class DealRequestOfferServiceTests
         var reminder = start.AddHours(2);
         var taskDue = start.AddHours(4);
         await service.ScheduleViewingAsync(offerId, viewing, "Москва, Тестовая улица, 1", reminder);
+        var scheduledEvents = await service.GetCalendarAsync(start, start.AddDays(1));
+        Assert.Equal(new[] { "Reminder", "Viewing" }, scheduledEvents.Select(x => x.EventType));
         await service.SetNextActionAsync(offerId, "Подтвердить просмотр", taskDue);
 
         var events = await service.GetCalendarAsync(start, start.AddDays(1));
