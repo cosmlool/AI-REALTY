@@ -1,34 +1,48 @@
+using System.Globalization;
+using AIRealty.Application.Contracts;
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
 
 namespace AIRealty.Desktop;
 
+public sealed record WindowsNotificationActivation(long DealRequestId, long OfferId);
+
+public sealed class NotificationActivationRouter
+{
+    public event EventHandler<WindowsNotificationActivation>? Activated;
+    internal void Publish(WindowsNotificationActivation activation) => Activated?.Invoke(this, activation);
+}
+
 public interface IWindowsAppNotificationSender
 {
-    bool TrySend(string title, string body);
+    bool TrySend(DesktopNotificationCandidate notification);
 }
 
 public sealed class WindowsAppNotificationSender : IWindowsAppNotificationSender, IDisposable
 {
     private readonly ILogger<WindowsAppNotificationSender> _logger;
+    private readonly NotificationActivationRouter _activationRouter;
     private bool _initialized;
     private bool _available;
 
-    public WindowsAppNotificationSender(ILogger<WindowsAppNotificationSender> logger)
+    public WindowsAppNotificationSender(
+        ILogger<WindowsAppNotificationSender> logger,
+        NotificationActivationRouter activationRouter)
     {
         _logger = logger;
+        _activationRouter = activationRouter;
         Initialize();
     }
 
     private void Initialize()
     {
-        if (_initialized)
-            return;
-
+        if (_initialized) return;
         _initialized = true;
         try
         {
+            // Subscribe before Register so both running and COM-launched instances receive activation.
+            AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
             AppNotificationManager.Default.Register();
             _available = true;
             _logger.LogInformation("Windows app notifications registered.");
@@ -40,20 +54,53 @@ public sealed class WindowsAppNotificationSender : IWindowsAppNotificationSender
         }
     }
 
-    public bool TrySend(string title, string body)
+    private void OnNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)
     {
-        if (!_initialized)
-            Initialize();
-        if (!_available)
-            return false;
+        try
+        {
+            var values = args.Argument.Split('&', StringSplitOptions.RemoveEmptyEntries)
+                .Select(part => part.Split('=', 2))
+                .Where(parts => parts.Length == 2)
+                .ToDictionary(
+                    parts => Uri.UnescapeDataString(parts[0]),
+                    parts => Uri.UnescapeDataString(parts[1]),
+                    StringComparer.OrdinalIgnoreCase);
+
+            if (!values.TryGetValue("action", out var action) || action != "open-offer" ||
+                !values.TryGetValue("requestId", out var requestText) ||
+                !long.TryParse(requestText, NumberStyles.None, CultureInfo.InvariantCulture, out var requestId) ||
+                requestId <= 0 ||
+                !values.TryGetValue("offerId", out var offerText) ||
+                !long.TryParse(offerText, NumberStyles.None, CultureInfo.InvariantCulture, out var offerId) ||
+                offerId <= 0)
+            {
+                _logger.LogWarning("Ignored a Windows notification activation with invalid arguments.");
+                return;
+            }
+
+            _activationRouter.Publish(new WindowsNotificationActivation(requestId, offerId));
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to process Windows notification activation.");
+        }
+    }
+
+    public bool TrySend(DesktopNotificationCandidate notification)
+    {
+        if (!_initialized) Initialize();
+        if (!_available) return false;
 
         try
         {
-            var notification = new AppNotificationBuilder()
-                .AddText(title)
-                .AddText(body)
+            var toast = new AppNotificationBuilder()
+                .AddArgument("action", "open-offer")
+                .AddArgument("requestId", notification.DealRequestId.ToString(CultureInfo.InvariantCulture))
+                .AddArgument("offerId", notification.OfferId.ToString(CultureInfo.InvariantCulture))
+                .AddText(notification.Title)
+                .AddText(notification.Body)
                 .BuildNotification();
-            AppNotificationManager.Default.Show(notification);
+            AppNotificationManager.Default.Show(toast);
             return true;
         }
         catch (Exception exception)
@@ -65,11 +112,10 @@ public sealed class WindowsAppNotificationSender : IWindowsAppNotificationSender
 
     public void Dispose()
     {
-        if (!_available)
-            return;
-
+        if (!_available) return;
         try
         {
+            AppNotificationManager.Default.NotificationInvoked -= OnNotificationInvoked;
             AppNotificationManager.Default.Unregister();
         }
         catch (Exception exception)

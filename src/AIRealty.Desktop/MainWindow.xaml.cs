@@ -30,6 +30,17 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
+    public void OpenDealRequestOffer(long dealRequestId, long offerId)
+    {
+        Activate();
+        using var scope = _scopeFactory.CreateScope();
+        var window = scope.ServiceProvider.GetRequiredService<DealRequestsWindow>();
+        window.InitialDealRequestId = dealRequestId;
+        window.InitialOfferId = offerId;
+        window.Owner = this;
+        window.ShowDialog();
+    }
+
     private void OpenDealRequestsButton_Click(object sender, RoutedEventArgs e)
     {
         using var scope = _scopeFactory.CreateScope();

@@ -52,6 +52,7 @@ public sealed class DesktopNotificationServiceTests
         var due = await service.GetDueNotificationsAsync(now);
 
         Assert.Equal(new[] { "TaskDeadline", "ViewingReminder" }, due.Select(x => x.NotificationType));
+        Assert.All(due, notification => Assert.Equal(request.Id, notification.DealRequestId));
         Assert.Contains(due, x => x.Title == "Скоро просмотр объекта" &&
             x.Body.Contains("Москва, Тестовая улица, 1"));
         Assert.Contains(due, x => x.Title == "Срок задачи по клиенту" &&

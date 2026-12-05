@@ -13,6 +13,7 @@ public partial class App : WpfApplication
 {
     private IHost? _host;
     private IServiceScope? _windowScope;
+    private WindowsNotificationActivation? _pendingActivation;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -33,23 +34,55 @@ public partial class App : WpfApplication
                 services.AddScoped<DealRequestsWindow>();
                 services.AddScoped<CalendarWindow>();
                 services.AddScoped<NotificationSettingsWindow>();
+                services.AddSingleton<NotificationActivationRouter>();
                 services.AddSingleton<IWindowsAppNotificationSender, WindowsAppNotificationSender>();
                 services.AddHostedService<DesktopNotificationBackgroundService>();
             })
             .Build();
 
+        var activationRouter = _host.Services.GetRequiredService<NotificationActivationRouter>();
+        activationRouter.Activated += NotificationActivationRouter_Activated;
+
+        // Resolving the sender subscribes to NotificationInvoked before Register().
         _ = _host.Services.GetRequiredService<IWindowsAppNotificationSender>();
         await _host.StartAsync();
+
         _windowScope = _host.Services.CreateScope();
         var window = _windowScope.ServiceProvider.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
+
+        if (_pendingActivation is { } pending)
+        {
+            _pendingActivation = null;
+            RouteNotificationActivation(pending);
+        }
+    }
+
+    private void NotificationActivationRouter_Activated(
+        object? sender,
+        WindowsNotificationActivation activation)
+    {
+        Dispatcher.BeginInvoke(() => RouteNotificationActivation(activation));
+    }
+
+    private void RouteNotificationActivation(WindowsNotificationActivation activation)
+    {
+        if (MainWindow is not MainWindow mainWindow)
+        {
+            _pendingActivation = activation;
+            return;
+        }
+
+        mainWindow.OpenDealRequestOffer(activation.DealRequestId, activation.OfferId);
     }
 
     protected override async void OnExit(ExitEventArgs e)
     {
         if (_host is not null)
         {
+            var activationRouter = _host.Services.GetRequiredService<NotificationActivationRouter>();
+            activationRouter.Activated -= NotificationActivationRouter_Activated;
             await _host.StopAsync();
             _windowScope?.Dispose();
             _host.Dispose();

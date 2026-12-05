@@ -59,6 +59,7 @@ public sealed class DesktopNotificationService(IAppDbContext db) : IDesktopNotif
             select new
             {
                 offer.Id,
+                request.Id,
                 offer.ReminderUtc,
                 offer.ViewingUtc,
                 offer.NextActionDueUtc,
@@ -79,6 +80,7 @@ public sealed class DesktopNotificationService(IAppDbContext db) : IDesktopNotif
                 var address = string.IsNullOrWhiteSpace(row.ViewingAddress) ? string.Empty : $" · {row.ViewingAddress}";
                 candidates.Add(new DesktopNotificationCandidate(
                     row.Id,
+                    row.DealRequestId,
                     $"offer:{row.Id}:viewing:{reminder.UtcDateTime.Ticks}",
                     "ViewingReminder",
                     reminder,
@@ -94,6 +96,7 @@ public sealed class DesktopNotificationService(IAppDbContext db) : IDesktopNotif
                 var property = string.IsNullOrWhiteSpace(row.PropertyTitle) ? string.Empty : $" · {row.PropertyTitle}";
                 candidates.Add(new DesktopNotificationCandidate(
                     row.Id,
+                    row.DealRequestId,
                     $"offer:{row.Id}:task:{due.UtcDateTime.Ticks}",
                     "TaskDeadline",
                     due,

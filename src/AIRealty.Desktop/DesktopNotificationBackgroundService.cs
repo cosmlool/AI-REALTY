@@ -48,7 +48,7 @@ public sealed class DesktopNotificationBackgroundService(
         foreach (var notification in due)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!notificationSender.TrySend(notification.Title, notification.Body))
+            if (!notificationSender.TrySend(notification))
                 break;
 
             await service.MarkDeliveredAsync(notification, DateTimeOffset.UtcNow, cancellationToken);

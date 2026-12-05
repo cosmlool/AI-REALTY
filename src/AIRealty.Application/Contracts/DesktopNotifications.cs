@@ -7,6 +7,7 @@ public sealed record DesktopNotificationPreferences(
 
 public sealed record DesktopNotificationCandidate(
     long OfferId,
+    long DealRequestId,
     string NotificationKey,
     string NotificationType,
     DateTimeOffset ScheduledUtc,
