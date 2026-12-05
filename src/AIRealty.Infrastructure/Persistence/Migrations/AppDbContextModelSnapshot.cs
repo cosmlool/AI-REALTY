@@ -950,7 +950,7 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AIRealty.Domain.Entities.DesktopNotificationSettings", b =>
                 {
-                    b.Property<long>("Id").HasColumnType("INTEGER");
+                    b.Property<long>("Id").ValueGeneratedNever().HasColumnType("INTEGER");
                     b.Property<bool>("IsEnabled").HasColumnType("INTEGER");
                     b.Property<bool>("ViewingRemindersEnabled").HasColumnType("INTEGER");
                     b.Property<bool>("TaskDeadlinesEnabled").HasColumnType("INTEGER");
