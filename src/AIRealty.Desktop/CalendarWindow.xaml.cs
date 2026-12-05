@@ -222,6 +222,5 @@ public partial class CalendarWindow : Window
         string EventTypeDisplay,
         string DateDisplay,
         string Address,
-        DateTimeOffset OccurredUtc)
-    }
+        DateTimeOffset OccurredUtc);
 }
