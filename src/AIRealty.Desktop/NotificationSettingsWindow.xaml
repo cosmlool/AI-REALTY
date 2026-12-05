@@ -1,0 +1,45 @@
+<Window x:Class="AIRealty.Desktop.NotificationSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Уведомления AI-REALTY" Height="520" Width="720"
+        MinHeight="460" MinWidth="620" WindowStartupLocation="CenterOwner">
+    <Grid Background="#F4F6F8" Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,18">
+            <TextBlock Text="Системные уведомления" FontSize="25" FontWeight="SemiBold" Foreground="#172331" />
+            <TextBlock Text="AI-REALTY будет проверять сроки раз в минуту, пока приложение запущено."
+                       Foreground="#647386" Margin="0,5,0,0" />
+        </StackPanel>
+        <Border Grid.Row="1" Background="White" CornerRadius="8" Padding="18">
+            <StackPanel>
+                <CheckBox x:Name="NotificationsEnabledCheckBox" Content="Включить системные уведомления"
+                          FontSize="16" FontWeight="SemiBold" Margin="0,0,0,18" />
+                <CheckBox x:Name="ViewingRemindersCheckBox" Content="Напоминания о предстоящих просмотрах"
+                          Margin="22,0,0,14" />
+                <TextBlock Text="Уведомление появится в заданное время напоминания, если просмотр ещё не состоялся."
+                           Foreground="#647386" TextWrapping="Wrap" Margin="44,0,0,18" />
+                <CheckBox x:Name="TaskDeadlinesCheckBox" Content="Сроки задач по клиентам"
+                          Margin="22,0,0,14" />
+                <TextBlock Text="Просроченная незавершённая задача будет показана один раз, в том числе после повторного запуска приложения."
+                           Foreground="#647386" TextWrapping="Wrap" Margin="44,0,0,20" />
+                <Button Content="Отправить тестовое уведомление Windows" Height="38" Width="280"
+                        HorizontalAlignment="Left" Click="TestNotificationButton_Click" />
+                <TextBlock x:Name="NotificationStatusTextBlock" Foreground="#647386"
+                           TextWrapping="Wrap" Margin="0,16,0,0" />
+            </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="2" Margin="0,14,0,0">
+            <TextBlock Text="Показ уведомлений также зависит от системных настроек Windows."
+                       Foreground="#647386" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Content="Сохранить" Width="110" Height="36" Margin="0,0,8,0"
+                        Click="SaveButton_Click" />
+                <Button Content="Закрыть" Width="95" Height="36" IsCancel="True" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>
