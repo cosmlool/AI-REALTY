@@ -37,6 +37,7 @@ public interface IDealRequestOfferService
     Task SetNextActionAsync(long offerId, string action, DateTimeOffset dueUtc, CancellationToken cancellationToken = default);
     Task CompleteNextActionAsync(long offerId, string? note = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<DealRequestActionItem>> GetActionQueueAsync(string? status = null, bool overdueOnly = false, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<DealRequestCalendarItem>> GetCalendarAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<DealRequestOfferItem>> GetOffersAsync(long dealRequestId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<DealRequestOfferActivityItem>> GetHistoryAsync(long offerId, CancellationToken cancellationToken = default);
 }
