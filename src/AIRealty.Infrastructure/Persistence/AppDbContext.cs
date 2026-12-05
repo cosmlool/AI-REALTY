@@ -253,6 +253,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<DesktopNotificationSettings>(b =>
         {
             b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
             b.ToTable(t => t.HasCheckConstraint("CK_DesktopNotificationSettings_Singleton", "Id = 1"));
         });
 
