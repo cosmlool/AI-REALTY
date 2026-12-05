@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using System.Collections.ObjectModel;
 using AIRealty.Application.Contracts;
 using AIRealty.Application.Services;
@@ -15,6 +16,7 @@ public partial class DealRequestsWindow : Window
     private readonly IPropertyRecordDetailsService _detailsService;
     private readonly IDealRequestOfferService _offerService;
     private readonly ObservableCollection<LocationDraft> _locationZones = [];
+    private readonly DispatcherTimer _actionQueueTimer = new() { Interval = TimeSpan.FromMinutes(1) };
 
     public DealRequestsWindow(
         IDealRequestWorkspaceService workspaceService,
@@ -28,7 +30,9 @@ public partial class DealRequestsWindow : Window
         _offerService = offerService;
         InitializeComponent();
         LocationZonesListBox.ItemsSource = _locationZones;
+        _actionQueueTimer.Tick += ActionQueueTimer_Tick;
         Loaded += Window_Loaded;
+        Closed += (_, _) => _actionQueueTimer.Stop();
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -36,6 +40,7 @@ public partial class DealRequestsWindow : Window
         await RefreshClientsAsync();
         await RefreshRequestsAsync();
         await RefreshActionQueueAsync();
+        _actionQueueTimer.Start();
     }
 
     private async Task RefreshClientsAsync(long? selectId = null)
@@ -242,7 +247,15 @@ public partial class DealRequestsWindow : Window
             x.Id, x.DealRequestId, x.ResultKind, x.RecordId, x.Status,
             x.Title ?? "Без названия", x.SourceName ?? "—",
             x.SavedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
-            StatusDisplay(x.Status))).ToList();
+            StatusDisplay(x.Status),
+            x.ViewingUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—",
+            x.NextActionText ?? "—")).ToList();
+    }
+
+    private async void ActionQueueTimer_Tick(object? sender, EventArgs e)
+    {
+        try { await RefreshActionQueueAsync(); }
+        catch (Exception exception) { WorkspaceStatusTextBlock.Text = $"Не удалось обновить напоминания: {exception.Message}"; }
     }
 
     private async Task RefreshActionQueueAsync()
@@ -694,7 +707,9 @@ public partial class DealRequestsWindow : Window
         string Title,
         string SourceName,
         string SavedDisplay,
-        string StatusDisplay);
+        string StatusDisplay,
+        string ViewingDisplay,
+        string NextActionText);
 
     private sealed record LocationDraft(
         string MatchMode,
