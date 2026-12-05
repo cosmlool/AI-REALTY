@@ -249,7 +249,8 @@ public sealed class DealRequestOfferService(IAppDbContext db) : IDealRequestOffe
 
         var filtered = rows.Where(x =>
                 (string.IsNullOrWhiteSpace(status) || x.Status == status) &&
-                (x.NextActionDueUtc.HasValue || x.ReminderUtc.HasValue || x.ViewingUtc.HasValue))
+                (x.NextActionDueUtc.HasValue && !x.NextActionCompletedUtc.HasValue ||
+                 x.Status == "ViewingScheduled" && x.ViewingUtc > now))
             .Where(x => !overdueOnly ||
                 (x.NextActionDueUtc.HasValue && !x.NextActionCompletedUtc.HasValue && x.NextActionDueUtc < now) ||
                 (x.ReminderUtc.HasValue && x.ReminderUtc < now && x.ViewingUtc > now))
