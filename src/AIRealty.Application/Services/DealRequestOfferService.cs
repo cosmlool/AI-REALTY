@@ -101,6 +101,13 @@ public sealed class DealRequestOfferService(IAppDbContext db) : IDealRequestOffe
         else
             offer.ClosedUtc = null;
 
+        if (normalized == "Viewed")
+        {
+            offer.NextActionText = null;
+            offer.NextActionDueUtc = null;
+            offer.NextActionCompletedUtc = now;
+        }
+
         db.DealRequestOfferActivities.Add(new DealRequestOfferActivity
         {
             DealRequestOfferId = offer.Id,
@@ -131,6 +138,127 @@ public sealed class DealRequestOfferService(IAppDbContext db) : IDealRequestOffe
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task ScheduleViewingAsync(long offerId, DateTimeOffset viewingUtc, string? address,
+        DateTimeOffset? reminderUtc, CancellationToken cancellationToken = default)
+    {
+        var offer = await db.DealRequestOffers.SingleOrDefaultAsync(x => x.Id == offerId, cancellationToken)
+            ?? throw new ArgumentException("Предложение не найдено.", nameof(offerId));
+        var now = DateTimeOffset.UtcNow;
+        viewingUtc = viewingUtc.ToUniversalTime();
+        reminderUtc = reminderUtc?.ToUniversalTime();
+        if (viewingUtc <= now)
+            throw new ArgumentException("Время просмотра должно быть в будущем.", nameof(viewingUtc));
+        if (reminderUtc.HasValue && reminderUtc.Value > viewingUtc)
+            throw new ArgumentException("Напоминание не может быть позже просмотра.", nameof(reminderUtc));
+        if (offer.Status is not ("Proposed" or "Contacted" or "ViewingScheduled"))
+            throw new InvalidOperationException("Назначить просмотр можно после предложения клиенту или контакта.");
+
+        var previousStatus = offer.Status;
+        offer.Status = "ViewingScheduled";
+        offer.ViewingUtc = viewingUtc;
+        offer.ViewingAddress = Optional(address);
+        offer.ReminderUtc = reminderUtc;
+        offer.NextActionText = "Провести просмотр";
+        offer.NextActionDueUtc = viewingUtc;
+        offer.NextActionCompletedUtc = null;
+        offer.UpdatedUtc = now;
+        offer.ClosedUtc = null;
+        db.DealRequestOfferActivities.Add(new DealRequestOfferActivity
+        {
+            DealRequestOfferId = offer.Id,
+            ActivityType = "ViewingScheduled",
+            PreviousStatus = previousStatus,
+            NewStatus = "ViewingScheduled",
+            Note = $"Просмотр: {viewingUtc:O}; адрес: {offer.ViewingAddress ?? "не указан"}; напоминание: {(reminderUtc.HasValue ? reminderUtc.Value.ToString("O") : "не задано")}",
+            OccurredUtc = now
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SetNextActionAsync(long offerId, string action, DateTimeOffset dueUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var text = Optional(action);
+        if (text is null)
+            throw new ArgumentException("Укажите следующее действие.", nameof(action));
+        var offer = await db.DealRequestOffers.SingleOrDefaultAsync(x => x.Id == offerId, cancellationToken)
+            ?? throw new ArgumentException("Предложение не найдено.", nameof(offerId));
+        if (offer.Status is "Deal" or "Rejected")
+            throw new InvalidOperationException("Для закрытого предложения нельзя назначить следующее действие.");
+
+        var now = DateTimeOffset.UtcNow;
+        offer.NextActionText = text;
+        offer.NextActionDueUtc = dueUtc.ToUniversalTime();
+        offer.NextActionCompletedUtc = null;
+        offer.UpdatedUtc = now;
+        db.DealRequestOfferActivities.Add(new DealRequestOfferActivity
+        {
+            DealRequestOfferId = offer.Id,
+            ActivityType = "NextActionSet",
+            Note = $"{text} · срок: {offer.NextActionDueUtc:O}",
+            OccurredUtc = now
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task CompleteNextActionAsync(long offerId, string? note = null,
+        CancellationToken cancellationToken = default)
+    {
+        var offer = await db.DealRequestOffers.SingleOrDefaultAsync(x => x.Id == offerId, cancellationToken)
+            ?? throw new ArgumentException("Предложение не найдено.", nameof(offerId));
+        if (string.IsNullOrWhiteSpace(offer.NextActionText) || !offer.NextActionDueUtc.HasValue ||
+            offer.NextActionCompletedUtc.HasValue)
+            throw new InvalidOperationException("У предложения нет незавершённого следующего действия.");
+
+        var now = DateTimeOffset.UtcNow;
+        var completedText = offer.NextActionText;
+        offer.NextActionCompletedUtc = now;
+        offer.NextActionText = null;
+        offer.NextActionDueUtc = null;
+        offer.UpdatedUtc = now;
+        db.DealRequestOfferActivities.Add(new DealRequestOfferActivity
+        {
+            DealRequestOfferId = offer.Id,
+            ActivityType = "NextActionCompleted",
+            Note = $"{completedText}. {Optional(note)}".Trim(),
+            OccurredUtc = now
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DealRequestActionItem>> GetActionQueueAsync(string? status = null,
+        bool overdueOnly = false, CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var rows = await (
+            from offer in db.DealRequestOffers.AsNoTracking()
+            join request in db.DealRequests.AsNoTracking() on offer.DealRequestId equals request.Id
+            join contact in db.Contacts.AsNoTracking() on request.ContactId equals contact.Id
+            join listing in db.Listings.AsNoTracking() on offer.ListingId equals listing.Id into listings
+            from listing in listings.DefaultIfEmpty()
+            join lead in db.PropertyLeads.AsNoTracking() on offer.PropertyLeadId equals lead.Id into leads
+            from lead in leads.DefaultIfEmpty()
+            where offer.Status != "Deal" && offer.Status != "Rejected"
+            select new DealRequestActionItem(
+                offer.Id, request.Id, request.Title, contact.DisplayName,
+                offer.ListingId.HasValue ? "Listing" : "PropertyLead",
+                listing != null ? listing.Title : lead != null ? lead.DisplayName : null,
+                offer.Status, offer.ViewingUtc, offer.ReminderUtc, offer.NextActionText,
+                offer.NextActionDueUtc, offer.NextActionCompletedUtc, offer.ViewingAddress))
+            .ToListAsync(cancellationToken);
+
+        var filtered = rows.Where(x =>
+                (string.IsNullOrWhiteSpace(status) || x.Status == status) &&
+                (x.NextActionDueUtc.HasValue || x.ReminderUtc.HasValue || x.ViewingUtc.HasValue))
+            .Where(x => !overdueOnly ||
+                (x.NextActionDueUtc.HasValue && !x.NextActionCompletedUtc.HasValue && x.NextActionDueUtc < now) ||
+                (x.ReminderUtc.HasValue && x.ReminderUtc < now && x.ViewingUtc > now))
+            .OrderBy(x => x.NextActionCompletedUtc.HasValue ? DateTimeOffset.MaxValue :
+                x.ReminderUtc ?? x.NextActionDueUtc ?? x.ViewingUtc ?? DateTimeOffset.MaxValue)
+            .ToList();
+        return filtered;
+    }
+
     public async Task<IReadOnlyList<DealRequestOfferItem>> GetOffersAsync(long dealRequestId,
         CancellationToken cancellationToken = default)
     {
@@ -150,6 +278,8 @@ public sealed class DealRequestOfferService(IAppDbContext db) : IDealRequestOffe
             {
                 offer.Id, offer.DealRequestId, offer.ListingId, offer.PropertyLeadId,
                 offer.Status, offer.SavedUtc, offer.UpdatedUtc, offer.ProposedUtc, offer.ClosedUtc,
+                offer.ViewingUtc, offer.ViewingAddress, offer.ReminderUtc, offer.NextActionText,
+                offer.NextActionDueUtc, offer.NextActionCompletedUtc,
                 ListingTitle = listing == null ? null : listing.Title,
                 LeadTitle = lead == null ? null : lead.DisplayName,
                 ListingUrl = listing == null ? null : listing.SourceUrl,
@@ -162,7 +292,9 @@ public sealed class DealRequestOfferService(IAppDbContext db) : IDealRequestOffe
             x.Id, x.DealRequestId, x.ListingId.HasValue ? "Listing" : "PropertyLead",
             x.ListingId ?? x.PropertyLeadId!.Value, x.Status,
             x.ListingTitle ?? x.LeadTitle, x.ListingSource ?? x.LeadSource,
-            x.ListingUrl ?? x.LeadUrl, x.SavedUtc, x.UpdatedUtc, x.ProposedUtc, x.ClosedUtc))
+            x.ListingUrl ?? x.LeadUrl, x.SavedUtc, x.UpdatedUtc, x.ProposedUtc, x.ClosedUtc,
+            x.ViewingUtc, x.ViewingAddress, x.ReminderUtc, x.NextActionText,
+            x.NextActionDueUtc, x.NextActionCompletedUtc))
             .OrderByDescending(x => x.UpdatedUtc).ToList();
     }
 
