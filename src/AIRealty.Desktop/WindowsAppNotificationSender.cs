@@ -9,17 +9,16 @@ public interface IWindowsAppNotificationSender
     bool TrySend(string title, string body);
 }
 
-public sealed class WindowsAppNotificationSender(ILogger<WindowsAppNotificationSender> logger)
-    : IWindowsAppNotificationSender, IDisposable
+public sealed class WindowsAppNotificationSender : IWindowsAppNotificationSender, IDisposable
 {
+    private readonly ILogger<WindowsAppNotificationSender> _logger;
     private bool _initialized;
     private bool _available;
 
-    public WindowsAppNotificationSender(ILogger<WindowsAppNotificationSender> logger, bool initialize = true)
-        : this(logger)
+    public WindowsAppNotificationSender(ILogger<WindowsAppNotificationSender> logger)
     {
-        if (initialize)
-            Initialize();
+        _logger = logger;
+        Initialize();
     }
 
     private void Initialize()
@@ -32,12 +31,12 @@ public sealed class WindowsAppNotificationSender(ILogger<WindowsAppNotificationS
         {
             AppNotificationManager.Default.Register();
             _available = true;
-            logger.LogInformation("Windows app notifications registered.");
+            _logger.LogInformation("Windows app notifications registered.");
         }
         catch (Exception exception)
         {
             _available = false;
-            logger.LogError(exception, "Windows app notifications could not be registered.");
+            _logger.LogError(exception, "Windows app notifications could not be registered.");
         }
     }
 
@@ -59,7 +58,7 @@ public sealed class WindowsAppNotificationSender(ILogger<WindowsAppNotificationS
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Failed to show a Windows app notification.");
+            _logger.LogError(exception, "Failed to show a Windows app notification.");
             return false;
         }
     }
@@ -75,7 +74,7 @@ public sealed class WindowsAppNotificationSender(ILogger<WindowsAppNotificationS
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Failed to unregister Windows app notifications.");
+            _logger.LogWarning(exception, "Failed to unregister Windows app notifications.");
         }
     }
 }
