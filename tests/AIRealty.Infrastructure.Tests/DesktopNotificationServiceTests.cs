@@ -42,7 +42,7 @@ public sealed class DesktopNotificationServiceTests
         var offerId = await offers.SaveAsync(request.Id, "Listing", listing.Id);
         await offers.ChangeStatusAsync(offerId, "Proposed");
 
-        var now = new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
+        var now = DateTimeOffset.UtcNow;
         var viewing = now.AddHours(1);
         await offers.ScheduleViewingAsync(offerId, viewing, "Москва, Тестовая улица, 1", now.AddMinutes(-1));
         await offers.SetNextActionAsync(offerId, "Позвонить клиенту", now.AddMinutes(-5));
