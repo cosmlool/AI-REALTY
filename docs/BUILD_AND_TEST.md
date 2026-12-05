@@ -85,3 +85,28 @@ GitHub Actions workflow `.github/workflows/build.yml` выполняет restore
 - Официальная документация: [App notifications quickstart](https://learn.microsoft.com/windows/apps/develop/notifications/app-notifications/app-notifications-quickstart), [AppNotificationManager.Register](https://learn.microsoft.com/windows/windows-app-sdk/api/winrt/microsoft.windows.appnotifications.appnotificationmanager.register).
 - Автоматическая Windows CI run 47563638232: Release build success; Domain 3/3; Infrastructure 63/63; 66/66; EF Core snapshot clean.
 - CI не имитирует системный toast click и COM activation. На целевой машине отдельно проверить: клик при запущенном приложении; клик после полного закрытия приложения; отключённые системные уведомления; отсутствие/наличие Windows App Runtime.
+
+
+## Этап 032 — self-contained Windows x64 publish
+
+- Desktop app публикуется для `win-x64` с .NET runtime внутри (`--self-contained true`) и Windows App SDK Framework рядом с приложением (`WindowsAppSDKSelfContained=true`). Single-file отключён: Windows App SDK native/runtime files должны оставаться отдельными файлами.
+- Это убирает необходимость отдельно устанавливать .NET Desktop Runtime и Windows App SDK Runtime для выбранной x64 конфигурации. Это не означает, что приложение проверено на чистой пользовательской Windows машине.
+- Для unpackaged desktop app остаётся системная prerequisite: Microsoft Visual C++ Redistributable соответствующей архитектуры. Проверять/устанавливать его следует официальным установщиком Microsoft; не скачивать DLL отдельно.
+- Windows CI публикует артефакт `AI-REALTY-win-x64-self-contained` на 14 дней и проверяет наличие EXE, runtimeconfig, deps manifest и набора publish-файлов.
+- Сборка выполняется на Windows runner. CI проверяет состав публикации, но не запускает интерактивный WPF UI и не проверяет реальный toast click/COM activation.
+- Официальные основания: [Windows App SDK deployment overview](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/deploy-overview), [self-contained deployment](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/self-contained-deploy/deploy-self-contained-apps), [unpackaged app prerequisites](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/deploy-unpackaged-apps), [Windows App SDK downloads](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads).
+
+### Ручная проверка на чистой машине
+1. Использовать Windows 10 22H2 x64 или Windows 11 x64 с актуальными обновлениями.
+2. Установить Microsoft Visual C++ Redistributable x64 из официального источника Microsoft, если он ещё не установлен.
+3. Распаковать CI artifact целиком в обычную пользовательскую папку (не запускать EXE отдельно от соседних файлов).
+4. Запустить EXE, проверить создание SQLite в `%LOCALAPPDATA%\\AI-REALTY` и отсутствие ошибки старта.
+5. В настройках уведомлений отправить тестовое уведомление.
+6. Создать/использовать предложение с будущим просмотром, дождаться уведомления и нажать его при работающем приложении: должна открыться нужная заявка и выбранное предложение.
+7. Полностью закрыть приложение, повторить сценарий с новым уведомлением: проверить cold-start и тот же переход.
+8. Повторить на Windows 10 и Windows 11 отдельно; записать версию ОС, архитектуру, результат, ошибки и наличие VC++ Redistributable.
+
+### Ограничения
+- Подготовка self-contained артефакта не заменяет фактическую проверку на чистой Windows 10/11. До неё холодная COM-активация и системный toast остаются неподтверждёнными.
+- Целевой артефакт этапа — x64. ARM64/x86 не публикуются.
+- Пользовательские данные и SQLite не входят в publish artifact.

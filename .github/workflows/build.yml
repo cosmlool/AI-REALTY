@@ -25,3 +25,24 @@ jobs:
         run: dotnet test AI-REALTY.sln --configuration Release --no-build
       - name: Verify EF Core model snapshot
         run: dotnet ef migrations has-pending-model-changes --project src/AIRealty.Infrastructure/AIRealty.Infrastructure.csproj --startup-project src/AIRealty.Infrastructure/AIRealty.Infrastructure.csproj
+      - name: Publish self-contained Windows x64 desktop app
+        run: dotnet publish src/AIRealty.Desktop/AIRealty.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:WindowsAppSDKSelfContained=true --output artifacts/publish/win-x64
+      - name: Verify publish output
+        shell: pwsh
+        run: |
+          $publish = Resolve-Path artifacts/publish/win-x64
+          $exe = Get-ChildItem $publish -Filter *.exe -File | Select-Object -First 1
+          if (-not $exe) { throw 'Published application EXE was not found.' }
+          if (-not (Test-Path (Join-Path $publish ($exe.BaseName + '.runtimeconfig.json')))) { throw 'Runtime config was not published.' }
+          if (-not (Test-Path (Join-Path $publish ($exe.BaseName + '.deps.json')))) { throw 'Dependency manifest was not published.' }
+          $files = Get-ChildItem $publish -File
+          if ($files.Count -lt 10) { throw 'Publish output looks incomplete.' }
+          Write-Host ("Executable: {0}" -f $exe.Name)
+          Write-Host ("Files: {0}; Size MB: {1:N1}" -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB))
+      - name: Upload Windows x64 publish artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-REALTY-win-x64-self-contained
+          path: artifacts/publish/win-x64/
+          if-no-files-found: error
+          retention-days: 14
