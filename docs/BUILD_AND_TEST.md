@@ -77,3 +77,11 @@ GitHub Actions workflow `.github/workflows/build.yml` выполняет restore
 - Каталог источников и условий доступа: `docs/SOURCE_CATALOG_MOSCOW.md`.
 - Стратегия подключения: `docs/adr/ADR-003-SOURCE-ACCESS.md`.
 - Ни один внешний адаптер пока не подключён. Первый кандидат — набор data.mos.ru о нежилых помещениях городской собственности; до реализации требуется подтвердить актуальный паспорт, лицензию, API/экспорт и квоты.
+
+## Windows App Notifications — активация по нажатию
+
+- Рабочие уведомления включают action=open-offer, requestId и offerId; при нажатии приложение открывает соответствующую заявку и выделяет предложение.
+- Обработчик AppNotificationManager.NotificationInvoked подписывается до Register(). Для unpackaged desktop apps Windows App SDK регистрирует текущий процесс как COM server; обработка аргументов должна поддерживать активацию при работающем и закрытом приложении.
+- Официальная документация: [App notifications quickstart](https://learn.microsoft.com/windows/apps/develop/notifications/app-notifications/app-notifications-quickstart), [AppNotificationManager.Register](https://learn.microsoft.com/windows/windows-app-sdk/api/winrt/microsoft.windows.appnotifications.appnotificationmanager.register).
+- Автоматическая Windows CI run 47563638232: Release build success; Domain 3/3; Infrastructure 63/63; 66/66; EF Core snapshot clean.
+- CI не имитирует системный toast click и COM activation. На целевой машине отдельно проверить: клик при запущенном приложении; клик после полного закрытия приложения; отключённые системные уведомления; отсутствие/наличие Windows App Runtime.

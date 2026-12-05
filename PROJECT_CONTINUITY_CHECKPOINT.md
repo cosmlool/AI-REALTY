@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-05
-Версия документа: 1.21
-Статус: этапы 017–030 прошли Windows CI; внешний API/экспорт первого источника пока не подтверждён
+Версия документа: 1.22
+Статус: этапы 017–031 прошли Windows CI; внешний API/экспорт первого источника пока не подтверждён
 
 ## Назначение
 
@@ -406,3 +406,15 @@ CI run 47383498759 обнаружил literal \\n в DealRequestsWindow.xaml.cs.
 - Windows CI run 47560147698 на кодовом коммите 538eb5c1c5e28fc3ef3c16998f16e7e798b1ec9d: Restore success; Release Build success, 0 warnings / 0 errors; Domain 3/3; Infrastructure 63/63; всего 66/66; EF Core model snapshot check success. https://github.com/cosmlool/AI-REALTY/actions/runs/47560147698.
 - Этап 030 закрыт автоматической проверкой. Ручной показ системного уведомления на пользовательском Windows ПК ещё не проверен.
 - Следующий этап 031: обработка нажатия на системное уведомление и переход из него к соответствующей заявке/предложению; затем проверить сценарий установки/запуска на чистой Windows 10/11 с Windows App Runtime.
+
+
+## Этап 031 — переход из Windows-уведомления к заявке и предложению
+- В payload каждого рабочего уведомления добавлены action=open-offer, requestId и offerId. Идентификаторы берутся из фактической связи DealRequestOffer → DealRequest, не выводятся из текста уведомления.
+- NotificationInvoked подписывается до AppNotificationManager.Register(), как требует Windows App SDK для обработки нажатия в текущем/COM-активированном процессе. Аргументы проверяются: action должен быть open-offer, оба ID — положительными целыми числами.
+- Добавлен NotificationActivationRouter. Он передаёт событие в WPF App; если главное окно ещё не создано, активация сохраняется и обрабатывается после отображения окна.
+- MainWindow открывает DealRequestsWindow с InitialDealRequestId и InitialOfferId. Существующая загрузка окна выбирает соответствующую заявку и предложение. При клике приложение активируется и показывает окно рабочего места заявок.
+- Тестовое уведомление из окна настроек оставлено без навигационных аргументов и работает через отдельную перегрузку TrySend(title, body).
+- В DesktopNotificationService request ID добавлен в candidate projection; integration test проверяет, что ID заявки сохраняется в обоих типах уведомлений.
+- Windows CI run 47563638232 для commit 58081bf83e549ce4efcc87433a24d47536fb817d: Restore success; Release Build success; 0 warnings / 0 errors; Domain 3/3; Infrastructure 63/63; всего 66/66; EF Core snapshot check success. https://github.com/cosmlool/AI-REALTY/actions/runs/47563638232.
+- Ручная проверка клика по toast при уже работающем приложении и при закрытом приложении на Windows 10/11 ещё не выполнена. CI подтверждает сборку и автоматические тесты, но не реальную COM-активацию/визуальный переход.
+- Этап 031 закрыт автоматической проверкой. Следующий этап 032 — проверить установку/запуск на чистой Windows 10/11, доступность Windows App Runtime и оба сценария активации уведомления; зафиксировать проверенные инструкции развёртывания.

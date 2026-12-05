@@ -308,3 +308,12 @@ Application поддерживает несколько DealRequestLocation на
 - Окно настроек позволяет включать/выключать систему целиком и отдельно напоминания о просмотрах/сроки задач; есть тестовая кнопка.
 - Только локальные app notifications при запущенном приложении. Push, запуск фонового процесса при закрытом приложении и Windows startup task не реализованы. Фактический показ зависит от настроек Windows и доступности Windows App Runtime; ручной визуальный тест на целевой машине остаётся.
 - Windows CI 47560147698: Restore success; Release Build 0 warnings / 0 errors; Domain 3/3; Infrastructure 63/63; total 66/66; EF Core snapshot check success.
+
+
+## Этап 031 — активация из Windows notification
+- Toast несёт только внутренние идентификаторы действия, заявки и предложения; обработчик проверяет формат и положительность ID.
+- NotificationInvoked регистрируется до AppNotificationManager.Register(). Событие маршрутизируется в WPF Dispatcher; ранняя активация удерживается до создания MainWindow.
+- MainWindow открывает окно CRM заявок с начальными ID; DealRequestsWindow выбирает заявку и связанное предложение.
+- Тестовый toast настроек не несёт CRM аргументов и не вызывает переход.
+- CI 47563638232: Release build без warnings/errors, Domain 3/3, Infrastructure 63/63, 66/66 всего, EF snapshot clean.
+- Фактическая COM-активация при холодном старте и UI-клик на пользовательской Windows машине остаются ручной проверкой.
