@@ -10,8 +10,8 @@ public sealed record WindowsNotificationActivation(long DealRequestId, long Offe
 
 public sealed class NotificationActivationRouter
 {
-    public event EventHandler<WindowsNotificationActivation>? Activated;
-    internal void Publish(WindowsNotificationActivation activation) => Activated?.Invoke(this, activation);
+    public event Action<WindowsNotificationActivation>? Activated;
+    internal void Publish(WindowsNotificationActivation activation) => Activated?.Invoke(activation);
 }
 
 public interface IWindowsAppNotificationSender

@@ -59,11 +59,9 @@ public partial class App : WpfApplication
         }
     }
 
-    private void NotificationActivationRouter_Activated(
-        object? sender,
-        WindowsNotificationActivation activation)
+    private void NotificationActivationRouter_Activated(WindowsNotificationActivation activation)
     {
-        Dispatcher.BeginInvoke(() => RouteNotificationActivation(activation));
+        Dispatcher.BeginInvoke(new Action(() => RouteNotificationActivation(activation)));
     }
 
     private void RouteNotificationActivation(WindowsNotificationActivation activation)
