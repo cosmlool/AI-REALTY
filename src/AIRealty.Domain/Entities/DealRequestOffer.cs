@@ -11,4 +11,10 @@ public sealed class DealRequestOffer
     public DateTimeOffset UpdatedUtc { get; set; }
     public DateTimeOffset? ProposedUtc { get; set; }
     public DateTimeOffset? ClosedUtc { get; set; }
+    public DateTimeOffset? ViewingUtc { get; set; }
+    public string? ViewingAddress { get; set; }
+    public DateTimeOffset? ReminderUtc { get; set; }
+    public string? NextActionText { get; set; }
+    public DateTimeOffset? NextActionDueUtc { get; set; }
+    public DateTimeOffset? NextActionCompletedUtc { get; set; }
 }
