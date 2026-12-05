@@ -55,13 +55,7 @@ public sealed class DesktopNotificationService(IAppDbContext db) : IDesktopNotif
             join lead in db.PropertyLeads.AsNoTracking() on offer.PropertyLeadId equals lead.Id into leads
             from lead in leads.DefaultIfEmpty()
             where offer.Status != "Rejected" && offer.Status != "Deal" &&
-                ((preferences.ViewingRemindersEnabled && offer.ReminderUtc != null &&
-                    offer.ReminderUtc <= nowUtc && offer.ViewingUtc > nowUtc) ||
-                 (preferences.TaskDeadlinesEnabled && offer.NextActionDueUtc != null &&
-                    offer.NextActionDueUtc <= nowUtc && offer.NextActionCompletedUtc == null &&
-                    offer.NextActionText != null &&
-                    !(offer.NextActionText == "Провести просмотр" &&
-                      offer.NextActionDueUtc == offer.ViewingUtc)))
+                (offer.ReminderUtc != null || offer.NextActionDueUtc != null)
             select new
             {
                 offer.Id,
