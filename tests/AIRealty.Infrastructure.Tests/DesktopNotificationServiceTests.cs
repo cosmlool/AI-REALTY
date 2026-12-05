@@ -56,6 +56,11 @@ public sealed class DesktopNotificationServiceTests
         Assert.Contains(due, x => x.Title == "Срок задачи по клиенту" &&
             x.Body.Contains("Позвонить клиенту"));
 
+        await service.UpdatePreferencesAsync(new DesktopNotificationPreferences(true, false, true));
+        var taskOnly = Assert.Single(await service.GetDueNotificationsAsync(now));
+        Assert.Equal("TaskDeadline", taskOnly.NotificationType);
+        await service.UpdatePreferencesAsync(new DesktopNotificationPreferences(true, true, true));
+
         foreach (var notification in due)
             await service.MarkDeliveredAsync(notification, now);
 
