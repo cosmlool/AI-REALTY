@@ -926,9 +926,17 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("UpdatedUtc").HasColumnType("TEXT");
                     b.Property<DateTimeOffset?>("ProposedUtc").HasColumnType("TEXT");
                     b.Property<DateTimeOffset?>("ClosedUtc").HasColumnType("TEXT");
+                    b.Property<DateTimeOffset?>("ViewingUtc").HasColumnType("TEXT");
+                    b.Property<string>("ViewingAddress").HasColumnType("TEXT");
+                    b.Property<DateTimeOffset?>("ReminderUtc").HasColumnType("TEXT");
+                    b.Property<string>("NextActionText").HasColumnType("TEXT");
+                    b.Property<DateTimeOffset?>("NextActionDueUtc").HasColumnType("TEXT");
+                    b.Property<DateTimeOffset?>("NextActionCompletedUtc").HasColumnType("TEXT");
                     b.HasKey("Id");
                     b.HasIndex("DealRequestId");
                     b.HasIndex("Status");
+                    b.HasIndex("ReminderUtc");
+                    b.HasIndex("NextActionDueUtc");
                     b.HasIndex("ListingId");
                     b.HasIndex("PropertyLeadId");
                     b.HasIndex("DealRequestId", "ListingId").IsUnique().HasFilter("ListingId IS NOT NULL");
