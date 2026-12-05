@@ -948,6 +948,32 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AIRealty.Domain.Entities.DesktopNotificationSettings", b =>
+                {
+                    b.Property<long>("Id").HasColumnType("INTEGER");
+                    b.Property<bool>("IsEnabled").HasColumnType("INTEGER");
+                    b.Property<bool>("ViewingRemindersEnabled").HasColumnType("INTEGER");
+                    b.Property<bool>("TaskDeadlinesEnabled").HasColumnType("INTEGER");
+                    b.Property<DateTimeOffset>("UpdatedUtc").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.ToTable("DesktopNotificationSettings", t =>
+                        t.HasCheckConstraint("CK_DesktopNotificationSettings_Singleton", "Id = 1"));
+                });
+
+            modelBuilder.Entity("AIRealty.Domain.Entities.DesktopNotificationDelivery", b =>
+                {
+                    b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+                    b.Property<long>("DealRequestOfferId").HasColumnType("INTEGER");
+                    b.Property<string>("NotificationKey").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+                    b.Property<string>("NotificationType").IsRequired().HasMaxLength(40).HasColumnType("TEXT");
+                    b.Property<DateTimeOffset>("ScheduledUtc").HasColumnType("TEXT");
+                    b.Property<DateTimeOffset>("DeliveredUtc").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("NotificationKey").IsUnique();
+                    b.HasIndex("DealRequestOfferId", "DeliveredUtc");
+                    b.ToTable("DesktopNotificationDeliveries");
+                });
+
             modelBuilder.Entity("AIRealty.Domain.Entities.DealRequestOfferActivity", b =>
                 {
                     b.Property<long>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
@@ -1099,6 +1125,12 @@ namespace AIRealty.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ListingId").OnDelete(DeleteBehavior.Restrict);
                     b.HasOne("AIRealty.Domain.Entities.PropertyLead", null).WithMany()
                         .HasForeignKey("PropertyLeadId").OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AIRealty.Domain.Entities.DesktopNotificationDelivery", b =>
+                {
+                    b.HasOne("AIRealty.Domain.Entities.DealRequestOffer", null).WithMany()
+                        .HasForeignKey("DealRequestOfferId").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 
             modelBuilder.Entity("AIRealty.Domain.Entities.DealRequestOfferActivity", b =>
