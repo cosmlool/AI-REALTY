@@ -148,7 +148,7 @@ public sealed class DealRequestOfferServiceTests
         Assert.Empty(await service.GetActionQueueAsync(overdueOnly: true));
         var history = await service.GetHistoryAsync(offerId);
         Assert.Contains(history, x => x.ActivityType == "NextActionSet");
-        var completed = Assert.Single(history.Where(x => x.ActivityType == "NextActionCompleted"));
+        var completed = Assert.Single(history, x => x.ActivityType == "NextActionCompleted");
         Assert.Contains("Клиент ответил", completed.Note);
         var offer = Assert.Single(await service.GetOffersAsync(request.Id));
         Assert.Null(offer.NextActionText);
