@@ -102,17 +102,17 @@ public sealed class DesktopNotificationService(IAppDbContext db) : IDesktopNotif
             }
         }
 
-        var ordered = candidates.OrderBy(x => x.ScheduledUtc).Take(100).ToList();
-        if (ordered.Count == 0)
-            return ordered;
+        if (candidates.Count == 0)
+            return candidates;
 
-        var keys = ordered.Select(x => x.NotificationKey).ToArray();
         var delivered = await db.DesktopNotificationDeliveries.AsNoTracking()
-            .Where(x => keys.Contains(x.NotificationKey))
             .Select(x => x.NotificationKey)
             .ToListAsync(cancellationToken);
         var deliveredSet = delivered.ToHashSet(StringComparer.Ordinal);
-        return ordered.Where(x => !deliveredSet.Contains(x.NotificationKey)).ToList();
+        return candidates.OrderBy(x => x.ScheduledUtc)
+            .Where(x => !deliveredSet.Contains(x.NotificationKey))
+            .Take(100)
+            .ToList();
     }
 
     public async Task MarkDeliveredAsync(
