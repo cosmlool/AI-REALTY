@@ -24,6 +24,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PropertyMatchCandidate> PropertyMatchCandidates => Set<PropertyMatchCandidate>();
     public DbSet<DealRequestOffer> DealRequestOffers => Set<DealRequestOffer>();
     public DbSet<DealRequestOfferActivity> DealRequestOfferActivities => Set<DealRequestOfferActivity>();
+    public DbSet<DesktopNotificationSettings> DesktopNotificationSettings => Set<DesktopNotificationSettings>();
+    public DbSet<DesktopNotificationDelivery> DesktopNotificationDeliveries => Set<DesktopNotificationDelivery>();
 
     public async Task<IAppDbTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
@@ -246,6 +248,22 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             b.ToTable(t => t.HasCheckConstraint(
                 "CK_DealRequestOffer_ExactlyOneRecord",
                 "(ListingId IS NOT NULL AND PropertyLeadId IS NULL) OR (ListingId IS NULL AND PropertyLeadId IS NOT NULL)"));
+        });
+
+        modelBuilder.Entity<DesktopNotificationSettings>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.ToTable(t => t.HasCheckConstraint("CK_DesktopNotificationSettings_Singleton", "Id = 1"));
+        });
+
+        modelBuilder.Entity<DesktopNotificationDelivery>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.Property(x => x.NotificationKey).HasMaxLength(200).IsRequired();
+            b.Property(x => x.NotificationType).HasMaxLength(40).IsRequired();
+            b.HasIndex(x => x.NotificationKey).IsUnique();
+            b.HasIndex(x => new { x.DealRequestOfferId, x.DeliveredUtc });
+            b.HasOne<DealRequestOffer>().WithMany().HasForeignKey(x => x.DealRequestOfferId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<DealRequestOfferActivity>(b =>
