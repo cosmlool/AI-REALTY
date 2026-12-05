@@ -69,6 +69,7 @@ public sealed class DesktopNotificationService(IAppDbContext db) : IDesktopNotif
                 offer.ViewingUtc,
                 offer.NextActionDueUtc,
                 offer.NextActionText,
+                offer.NextActionCompletedUtc,
                 ClientName = contact.DisplayName,
                 PropertyTitle = listing != null ? listing.Title : lead != null ? lead.DisplayName : null,
                 offer.ViewingAddress
