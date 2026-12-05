@@ -22,6 +22,8 @@ public interface IAppDbContext
     DbSet<PropertyMatchCandidate> PropertyMatchCandidates { get; }
     DbSet<DealRequestOffer> DealRequestOffers { get; }
     DbSet<DealRequestOfferActivity> DealRequestOfferActivities { get; }
+    DbSet<DesktopNotificationSettings> DesktopNotificationSettings { get; }
+    DbSet<DesktopNotificationDelivery> DesktopNotificationDeliveries { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     Task<IAppDbTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
     void ClearChangeTracker();
