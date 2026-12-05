@@ -59,7 +59,7 @@ public sealed class DesktopNotificationService(IAppDbContext db) : IDesktopNotif
             select new
             {
                 offer.Id,
-                request.Id,
+                DealRequestId = request.Id,
                 offer.ReminderUtc,
                 offer.ViewingUtc,
                 offer.NextActionDueUtc,
