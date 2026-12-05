@@ -32,9 +32,13 @@ public partial class App : WpfApplication
                 services.AddScoped<MainWindow>();
                 services.AddScoped<DealRequestsWindow>();
                 services.AddScoped<CalendarWindow>();
+                services.AddScoped<NotificationSettingsWindow>();
+                services.AddSingleton<IWindowsAppNotificationSender, WindowsAppNotificationSender>();
+                services.AddHostedService<DesktopNotificationBackgroundService>();
             })
             .Build();
 
+        _ = _host.Services.GetRequiredService<IWindowsAppNotificationSender>();
         await _host.StartAsync();
         _windowScope = _host.Services.CreateScope();
         var window = _windowScope.ServiceProvider.GetRequiredService<MainWindow>();
