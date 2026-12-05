@@ -298,18 +298,18 @@ public sealed class DealRequestOfferService(IAppDbContext db) : IDealRequestOffe
         foreach (var row in rows)
         {
             if (row.ViewingUtc is { } viewing && viewing >= fromUtc && viewing < toUtc)
-                events.Add(new DealRequestCalendarItem(row.Id, row.DealRequestId, "Viewing",
+                events.Add(new DealRequestCalendarItem(row.Id, row.DealRequestId, row.Title, "Viewing",
                     "Просмотр объекта", row.ClientName, row.PropertyTitle, row.ResultKind, row.RecordId,
                     row.Status, viewing, row.ViewingAddress, false));
 
             if (row.ReminderUtc is { } reminder && reminder >= fromUtc && reminder < toUtc)
-                events.Add(new DealRequestCalendarItem(row.Id, row.DealRequestId, "Reminder",
+                events.Add(new DealRequestCalendarItem(row.Id, row.DealRequestId, row.Title, "Reminder",
                     "Напоминание о просмотре", row.ClientName, row.PropertyTitle, row.ResultKind, row.RecordId,
                     row.Status, reminder, row.ViewingAddress, false));
 
             if (row.NextActionDueUtc is { } due && row.NextActionCompletedUtc is null &&
                 !string.IsNullOrWhiteSpace(row.NextActionText) && due >= fromUtc && due < toUtc)
-                events.Add(new DealRequestCalendarItem(row.Id, row.DealRequestId, "Task",
+                events.Add(new DealRequestCalendarItem(row.Id, row.DealRequestId, row.Title, "Task",
                     row.NextActionText, row.ClientName, row.PropertyTitle, row.ResultKind, row.RecordId,
                     row.Status, due, null, false));
         }
