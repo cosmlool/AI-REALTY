@@ -60,6 +60,7 @@ public sealed record DealRequestActionItem(
 public sealed record DealRequestCalendarItem(
     long OfferId,
     long DealRequestId,
+    string RequestTitle,
     string EventType,
     string Title,
     string ClientName,
