@@ -234,6 +234,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasKey(x => x.Id);
             b.HasIndex(x => x.DealRequestId);
             b.HasIndex(x => x.Status);
+            b.HasIndex(x => x.ReminderUtc);
+            b.HasIndex(x => x.NextActionDueUtc);
             b.HasIndex(x => x.ListingId);
             b.HasIndex(x => x.PropertyLeadId);
             b.HasIndex(x => new { x.DealRequestId, x.ListingId }).IsUnique().HasFilter("ListingId IS NOT NULL");
