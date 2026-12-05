@@ -38,6 +38,14 @@ public partial class MainWindow : Window
         window.ShowDialog();
     }
 
+    private void OpenCalendarButton_Click(object sender, RoutedEventArgs e)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var window = scope.ServiceProvider.GetRequiredService<CalendarWindow>();
+        window.Owner = this;
+        window.ShowDialog();
+    }
+
     private async void SearchButton_Click(object sender, RoutedEventArgs e)
     {
         try
