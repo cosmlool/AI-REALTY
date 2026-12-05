@@ -21,6 +21,7 @@
                     <Button Content="Клиенты" HorizontalContentAlignment="Left" Margin="0,2" />
                     <Button Content="Заявки" HorizontalContentAlignment="Left" Margin="0,2" Click="OpenDealRequestsButton_Click" />
                     <Button Content="Календарь" HorizontalContentAlignment="Left" Margin="0,2" Click="OpenCalendarButton_Click" />
+                    <Button Content="Уведомления" HorizontalContentAlignment="Left" Margin="0,2" Click="OpenNotificationSettingsButton_Click" />
                     <Button Content="Источники" HorizontalContentAlignment="Left" Margin="0,2" />
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Bottom" Text="MVP · Москва и Московская область" Foreground="#AAB7C4" Margin="4,16,4,4" />
