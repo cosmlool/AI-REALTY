@@ -180,6 +180,36 @@ public sealed class DealRequestOfferServiceTests
             service.SetNextActionAsync(offerId, "Позвонить", DateTimeOffset.UtcNow.AddDays(1)));
     }
 
+    [Fact]
+    public async Task CalendarReturnsViewingsRemindersAndPendingTasksWithinHalfOpenRange()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var (request, listing, _) = await SeedAsync(db);
+        var service = new DealRequestOfferService(db);
+        var offerId = await service.SaveAsync(request.Id, "Listing", listing.Id);
+        await service.ChangeStatusAsync(offerId, "Proposed");
+
+        var start = DateTimeOffset.UtcNow.AddDays(1);
+        var viewing = start.AddHours(3);
+        var reminder = start.AddHours(2);
+        var taskDue = start.AddHours(4);
+        await service.ScheduleViewingAsync(offerId, viewing, "Москва, Тестовая улица, 1", reminder);
+        await service.SetNextActionAsync(offerId, "Подтвердить просмотр", taskDue);
+
+        var events = await service.GetCalendarAsync(start, start.AddDays(1));
+        Assert.Equal(new[] { "Reminder", "Viewing", "Task" }, events.Select(x => x.EventType));
+        Assert.All(events, x => Assert.Equal(offerId, x.OfferId));
+        Assert.All(events, x => Assert.Equal(request.Id, x.DealRequestId));
+        Assert.Equal("Подтвердить просмотр", events[2].Title);
+        Assert.Equal("Москва, Тестовая улица, 1", events[1].Address);
+        Assert.Empty(await service.GetCalendarAsync(start.AddDays(1), start.AddDays(2)));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.GetCalendarAsync(start, start));
+    }
+
     private static async Task<(DealRequest Request, Listing Listing, PropertyLead Lead)> SeedAsync(AppDbContext db)
     {
         var now = DateTimeOffset.UtcNow;
