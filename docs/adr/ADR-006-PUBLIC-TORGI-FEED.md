@@ -43,3 +43,10 @@ CI должен подтвердить Release build, все tests, EF model sna
 
 ### CI результат
 Windows CI run 47662884779: 0 build warnings/errors, 3 Domain tests + 67 Infrastructure tests passed, EF model snapshot clean, self-contained win-x64 publish and artifact upload successful. Ручная проверка импорта на пользовательской Windows остаётся открытой.
+
+
+### Качество и границы текущего snapshot (проверено 2026-12-06)
+- `public/status.json` для snapshot `2026-12-06T07:43:38Z` сообщает `partial=true`: 154 pending documents, 154 detail failures, 142 missing details, 36 cancellation events. Feed нельзя считать полным каталогом.
+- Bridge ограничивает пилотное окно примерно 30 днями (CLI default `--days 30`) и публикует только выбранные открытые записи. Это не полный архив торгов и не весь рынок коммерческой недвижимости.
+- Cancellation events в feed пока не применяются к уже сохранённым Listing в AI-REALTY. Записи, которые исчезли из последующих snapshots, могут остаться в локальной БД со старым статусом; статус необходимо сверять по официальному извещению.
+- Из 198 lot records, соответствовавших фильтру, 6 извещений содержали несколько лотов; после группировки в приложении создаётся 192 Listing по официальным notice URL. В многолотовой записи общая цена не рассчитывается, индивидуальные данные остаются в raw payload.

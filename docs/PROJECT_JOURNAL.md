@@ -1439,3 +1439,10 @@ AI-REALTY имеет два равноправных контура поиска
 - Финальный Windows CI run [47662884779](https://github.com/cosmlool/AI-REALTY/actions/runs/47662884779), commit `25fee07e03f714c6bc01fd3542f20a359b4e3124`: Release Build — 0 warnings / 0 errors; Domain 3/3; Infrastructure 67/67; всего 70/70; EF Core snapshot clean; self-contained win-x64 publish, verification и upload успешны.
 - Артефакт `AI-REALTY-win-x64-self-contained`: 128,548,543 bytes; ID `15993412452`; SHA-256 ZIP `3e7a2b3957b5259e664d689733c0b5a74c08630576f87b409069dffcb6e310ec`; expires 2026-12-20 14:48:29 UTC. [Скачать ZIP через GitHub Actions](https://github.com/cosmlool/AI-REALTY/actions/runs/47662884779).
 - Код и CI этапа 035 закрыты. Ручная проверка первого импорта на пользовательской Windows остаётся открытой.
+
+
+### Качество и границы текущего snapshot (проверено 2026-12-06)
+- `public/status.json` для snapshot `2026-12-06T07:43:38Z` сообщает `partial=true`: 154 pending documents, 154 detail failures, 142 missing details, 36 cancellation events. Feed нельзя считать полным каталогом.
+- Bridge ограничивает пилотное окно примерно 30 днями (CLI default `--days 30`) и публикует только выбранные открытые записи. Это не полный архив торгов и не весь рынок коммерческой недвижимости.
+- Cancellation events в feed пока не применяются к уже сохранённым Listing в AI-REALTY. Записи, которые исчезли из последующих snapshots, могут остаться в локальной БД со старым статусом; статус необходимо сверять по официальному извещению.
+- Из 198 lot records, соответствовавших фильтру, 6 извещений содержали несколько лотов; после группировки в приложении создаётся 192 Listing по официальным notice URL. В многолотовой записи общая цена не рассчитывается, индивидуальные данные остаются в raw payload.
