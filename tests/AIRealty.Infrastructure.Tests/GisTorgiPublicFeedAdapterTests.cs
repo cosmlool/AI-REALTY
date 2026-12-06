@@ -54,7 +54,7 @@ public sealed class GisTorgiPublicFeedAdapterTests
         using var client = CreateClient(FeedV1);
         var adapter = new GisTorgiPublicFeedAdapter(client);
         var batch = await adapter.FetchAsync(
-            new SourceFetchRequest(1, null, "2026-12-05T00:00:00Z|1", null, 100),
+            new SourceFetchRequest(1, null, "2026-12-05T00:00:00Z|1", null, 1),
             CancellationToken.None);
         Assert.Equal("commercial-1", batch.Records[0].ExternalId);
     }
