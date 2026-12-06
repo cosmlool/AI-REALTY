@@ -110,9 +110,10 @@ public sealed class GisTorgiPublicFeedAdapter(HttpClient httpClient) : ISourceAd
 
                 var priceMinor = groupLots.Length == 1 ? ReadInt64(first, "price_minor") : null;
                 var titles = groupLots.Select(x => ReadString(x, "title")).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
+                var baseTitle = titles.FirstOrDefault() ?? $"Лот торгов {externalId}";
                 var title = groupLots.Length == 1
-                    ? titles.FirstOrDefault() ?? $"Лот торгов {externalId}"
-                    : $"{titles.FirstOrDefault() ?? $"Лот торгов {externalId}"} (+{groupLots.Length - 1} лотов в извещении)";
+                    ? baseTitle
+                    : $"{baseTitle} (всего {groupLots.Length} лота в извещении)";
                 var descriptions = groupLots.Select(x =>
                 {
                     var lotTitle = ReadString(x, "title");
