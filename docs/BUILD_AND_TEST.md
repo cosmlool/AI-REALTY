@@ -133,3 +133,13 @@ GitHub Actions workflow `.github/workflows/build.yml` выполняет restore
 ## Этап 033 — проверка навигации
 
 Windows CI run 47653647091 обнаружил CS9307 в EF expression trees из-за именованных аргументов конструктора DTO. Исправление внесено в WorkspaceSectionWindow.xaml.cs: EF-проекции используют позиционные аргументы. Повторный CI должен подтвердить Release build, tests, EF snapshot и self-contained publish. После сборки вручную проверить все пункты навигации и переносы кнопок/подписей на пользовательском ПК.
+
+
+### Этап 033 — навигация и исправление компоновки (2026-12-06)
+
+- Исправление кода: commit `c5aa07f5450c7f547abbcca88228f1a43e354ecc`.
+- Успешный Windows CI: [47659384482](https://github.com/cosmlool/AI-REALTY/actions/runs/47659384482).
+- Restore, Release Build (0 warnings / 0 errors), Domain 3/3, Infrastructure 63/63, total 66/66, EF snapshot check, self-contained win-x64 publish, verification и artifact upload — success.
+- Artifact `AI-REALTY-win-x64-self-contained`: 128,479,940 bytes; ID `15992335529`; expires 2026-12-20 14:13:48 UTC.
+- [Прямая ссылка на ZIP через GitHub API](https://api.github.com/repos/cosmlool/AI-REALTY/actions/artifacts/15992335529/zip). Для скачивания может потребоваться вход в GitHub. Альтернативно: [страница workflow run](https://github.com/cosmlool/AI-REALTY/actions/runs/47659384482), блок Artifacts.
+- Повторная ручная проверка пользовательской навигации и компоновки ещё не выполнена. Не закрывать этап 033 до обратной связи.
