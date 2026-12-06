@@ -72,7 +72,7 @@ public sealed class GisTorgiPublicFeedAdapterTests
         Assert.True(normalized.IsValid);
         Assert.Null(normalized.Fields!.PriceMinor);
         using var payload = System.Text.Json.JsonDocument.Parse(record.RawJson!);
-        Assert.Contains("2 лотов", payload.RootElement.GetProperty("title").GetString()!);
+        Assert.Contains("+1 лот", payload.RootElement.GetProperty("title").GetString()!);
         Assert.Equal(2, payload.RootElement.GetProperty("sourcePayload").GetArrayLength());
     }
 
