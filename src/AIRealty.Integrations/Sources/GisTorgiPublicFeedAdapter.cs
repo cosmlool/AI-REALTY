@@ -56,47 +56,77 @@ public sealed class GisTorgiPublicFeedAdapter(HttpClient httpClient) : ISourceAd
             if (!root.TryGetProperty("lots", out var lots) || lots.ValueKind != JsonValueKind.Array)
                 throw new InvalidDataException("The public GIS Torgi feed does not contain a lots array.");
 
+            var eligible = lots.EnumerateArray()
+                .Where(lot => lot.ValueKind == JsonValueKind.Object)
+                .Where(lot => ReadString(lot, "category") is "commercial" or "parking")
+                .Where(lot => ReadString(lot, "region") is "moskva" or "moskovskaya-oblast")
+                .Where(lot => ReadString(lot, "status") == "accepting")
+                .Select(lot => new { Lot = lot, Url = ReadString(lot, "source_url") })
+                .Where(item => IsOfficialNoticeUrl(item.Url))
+                .ToArray();
+
+            // One official notice can contain several auction lots. The local
+            // Listing schema has one unique source URL per source, so combine
+            // lots from the same notice into one listing and preserve every lot
+            // in sourcePayload rather than inserting conflicting duplicate URLs.
             var records = new List<RawListingRecord>();
-            foreach (var lot in lots.EnumerateArray())
+            foreach (var group in eligible.GroupBy(x => x.Url!, StringComparer.OrdinalIgnoreCase))
             {
-                if (lot.ValueKind != JsonValueKind.Object) continue;
-                var category = ReadString(lot, "category");
-                var region = ReadString(lot, "region");
-                if (category is not ("commercial" or "parking") ||
-                    region is not ("moskva" or "moskovskaya-oblast") ||
-                    ReadString(lot, "status") != "accepting")
-                    continue;
+                var groupLots = group.Select(x => x.Lot).ToArray();
+                var first = groupLots[0];
+                var externalId = ReadString(first, "procedure_id") ?? ReadString(first, "external_id");
+                if (string.IsNullOrWhiteSpace(externalId)) continue;
 
-                var externalId = ReadString(lot, "external_id") ?? ReadString(lot, "procedure_id");
-                var sourceUrl = ReadString(lot, "source_url");
-                if (string.IsNullOrWhiteSpace(externalId) || !IsOfficialNoticeUrl(sourceUrl)) continue;
+                var assets = groupLots.SelectMany(lot =>
+                    lot.TryGetProperty("assets", out var assetArray) && assetArray.ValueKind == JsonValueKind.Array
+                        ? assetArray.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object)
+                        : Enumerable.Empty<JsonElement>()).ToArray();
 
-                var assets = lot.TryGetProperty("assets", out var assetArray) && assetArray.ValueKind == JsonValueKind.Array
-                    ? assetArray.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object).ToArray()
-                    : [];
                 var addresses = assets.Select(x => ReadString(x, "address"))
                     .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!)
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
-                // Do not assign one asset's area/coordinates to a multi-asset lot.
-                var singleAsset = assets.Length == 1 ? assets[0] : (JsonElement?)null;
+                var singleAsset = groupLots.Length == 1 && assets.Length == 1
+                    ? assets[0] : (JsonElement?)null;
                 var area = singleAsset.HasValue ? ToHundredths(ReadDecimal(singleAsset.Value, "area_m2")) : null;
                 var latitude = singleAsset.HasValue ? ToCoordinateE6(ReadDecimal(singleAsset.Value, "latitude"), true) : null;
                 var longitude = singleAsset.HasValue ? ToCoordinateE6(ReadDecimal(singleAsset.Value, "longitude"), false) : null;
-                var dealType = ReadString(lot, "transaction") switch
+
+                var transactions = groupLots.Select(x => ReadString(x, "transaction"))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                var dealType = transactions.Length == 1 ? transactions[0] switch
                 {
                     "sale" => "Sale",
                     "lease" or "rent" => "Lease",
                     _ => "Unknown"
-                };
-                var priceMinor = ReadInt64(lot, "price_minor");
-                var title = ReadString(lot, "title") ?? $"Лот торгов {externalId}";
+                } : "Unknown";
+
+                var categories = groupLots.Select(x => ReadString(x, "category"))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                var propertyType = categories.Length == 1 && categories[0] == "parking"
+                    ? "Машино-место"
+                    : categories.Length == 1 ? "Коммерческая недвижимость"
+                    : "Составной лот коммерческой недвижимости";
+
+                var priceMinor = groupLots.Length == 1 ? ReadInt64(first, "price_minor") : null;
+                var titles = groupLots.Select(x => ReadString(x, "title")).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
+                var title = groupLots.Length == 1
+                    ? titles.FirstOrDefault() ?? $"Лот торгов {externalId}"
+                    : $"{titles.FirstOrDefault() ?? $"Лот торгов {externalId}"} (+{groupLots.Length - 1} лотов в извещении)";
+                var descriptions = groupLots.Select(x =>
+                {
+                    var lotTitle = ReadString(x, "title");
+                    var description = ReadString(x, "description");
+                    return string.Join(": ", new[] { lotTitle, description }.Where(v => !string.IsNullOrWhiteSpace(v)));
+                }).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
+                var descriptionText = descriptions.Length == 0 ? null : string.Join(Environment.NewLine + Environment.NewLine, descriptions);
+
                 var payload = JsonSerializer.Serialize(new
                 {
                     title,
-                    description = ReadString(lot, "description"),
+                    description = descriptionText,
                     dealType,
-                    propertyType = category == "parking" ? "Машино-место" : "Коммерческая недвижимость",
+                    propertyType,
                     listingStatus = "Active",
                     priceMinor,
                     currencyCode = priceMinor.HasValue ? "RUB" : null,
@@ -105,16 +135,19 @@ public sealed class GisTorgiPublicFeedAdapter(HttpClient httpClient) : ISourceAd
                     floor = (string?)null,
                     floorsTotal = (int?)null,
                     addressText = addresses.Length == 0 ? null : string.Join("; ", addresses),
-                    region = ReadString(lot, "region_name"),
+                    region = ReadString(first, "region_name"),
                     city = (string?)null,
-                    district = ReadString(lot, "municipality_name"),
+                    district = ReadString(first, "municipality_name"),
                     latitudeE6 = latitude,
                     longitudeE6 = longitude,
                     sourceFeedUrl = PublicFeedUrl,
-                    sourcePayload = lot.Clone()
+                    sourcePayload = groupLots.Select(x => x.Clone()).ToArray()
                 });
-                records.Add(new RawListingRecord(externalId, sourceUrl, payload, observedAt, null,
-                    ReadDate(lot, "source_updated_at")));
+
+                var sourceUpdatedAt = groupLots.Select(x => ReadDate(x, "source_updated_at"))
+                    .Where(x => x.HasValue).Select(x => x!.Value).DefaultIfEmpty().Max();
+                records.Add(new RawListingRecord(externalId, group.Key, payload, observedAt, null,
+                    sourceUpdatedAt == default ? null : sourceUpdatedAt));
             }
 
             _cachedRecords = records;

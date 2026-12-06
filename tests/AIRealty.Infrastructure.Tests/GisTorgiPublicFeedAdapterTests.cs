@@ -59,6 +59,23 @@ public sealed class GisTorgiPublicFeedAdapterTests
         Assert.Equal("commercial-1", batch.Records[0].ExternalId);
     }
 
+    [Fact]
+    public async Task GroupsSeveralLotsFromTheSameOfficialNoticeWithoutLosingRawLots()
+    {
+        using var client = CreateClient(DuplicateNoticeFeed);
+        var adapter = new GisTorgiPublicFeedAdapter(client);
+        var batch = await adapter.FetchAsync(new SourceFetchRequest(1, null, null, null, 100), CancellationToken.None);
+        var record = Assert.Single(batch.Records);
+        Assert.Equal("shared-notice", record.ExternalId);
+        Assert.Equal("https://torgi.gov.ru/new/public/notices/view/shared-notice", record.SourceUrl);
+        var normalized = new ListingPayloadNormalizer().Normalize(record.RawJson);
+        Assert.True(normalized.IsValid);
+        Assert.Null(normalized.Fields!.PriceMinor);
+        Assert.Contains("2 лотов", record.RawJson!);
+        using var payload = System.Text.Json.JsonDocument.Parse(record.RawJson!);
+        Assert.Equal(2, payload.RootElement.GetProperty("sourcePayload").GetArrayLength());
+    }
+
     private static HttpClient CreateClient(string json) => new(new StubHandler(json));
 
     private const string FeedV1 = """
@@ -124,6 +141,16 @@ public sealed class GisTorgiPublicFeedAdapterTests
           "status": "accepting",
           "assets": []
         }
+      ]
+    }
+    """;
+
+    private const string DuplicateNoticeFeed = """
+    {
+      "generated_at":"2026-12-06T07:43:38Z",
+      "lots":[
+        {"external_id":"shared-notice:1","procedure_id":"shared-notice","source_url":"https://torgi.gov.ru/new/public/notices/view/shared-notice","title":"Лот 1","description":"Первое помещение","category":"commercial","region":"moskva","region_name":"Москва","transaction":"sale","status":"accepting","price_minor":10000,"assets":[{"address":"Москва, улица А"}]},
+        {"external_id":"shared-notice:2","procedure_id":"shared-notice","source_url":"https://torgi.gov.ru/new/public/notices/view/shared-notice","title":"Лот 2","description":"Второе помещение","category":"commercial","region":"moskva","region_name":"Москва","transaction":"sale","status":"accepting","price_minor":20000,"assets":[{"address":"Москва, улица Б"}]}
       ]
     }
     """;
