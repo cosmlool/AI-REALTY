@@ -143,3 +143,13 @@ Windows CI run 47653647091 обнаружил CS9307 в EF expression trees из
 - Artifact `AI-REALTY-win-x64-self-contained`: 128,479,940 bytes; ID `15992335529`; expires 2026-12-20 14:13:48 UTC.
 - [Прямая ссылка на ZIP через GitHub API](https://api.github.com/repos/cosmlool/AI-REALTY/actions/artifacts/15992335529/zip). Для скачивания может потребоваться вход в GitHub. Альтернативно: [страница workflow run](https://github.com/cosmlool/AI-REALTY/actions/runs/47659384482), блок Artifacts.
 - Повторная ручная проверка пользовательской навигации и компоновки ещё не выполнена. Не закрывать этап 033 до обратной связи.
+
+
+## Этап 034 — интерактивная карта и WebView2
+
+- WPF WebView2 подключён через `Microsoft.Web.WebView2` 1.0.4370.26. При совместном использовании Windows App SDK требуется `WebView2EnableCsWinRTProjection=false`, чтобы WPF control был доступен XAML-компилятору.
+- `map.html` копируется в publish output; Windows CI run [47660296644](https://github.com/cosmlool/AI-REALTY/actions/runs/47660296644) подтвердил build, tests, EF snapshot и self-contained publish. Release Build: 0 warnings / 0 errors; 66/66 тестов; snapshot clean.
+- Artifact `AI-REALTY-win-x64-self-contained`: 128,488,001 bytes, ID `15991819457`, SHA-256 `79b6b8069ebda9b86f738d19f879af64e2e97603dade956d73df56d666365eb5`; expires 2026-12-20 14:22:40 UTC.
+- Для запуска интерактивной карты требуется Microsoft Edge WebView2 Runtime и интернет. WebView2 Runtime не включён в self-contained app artifact. Установить Evergreen Runtime из официального Microsoft distribution, если он отсутствует.
+- Ручная проверка: открыть «Карта» → «Открыть интерактивную карту»; проверить тайлы, маркеры, popup и открытие исходной ссылки. Если записей с координатами нет, карта должна показать понятное пустое состояние. Без WebView2 Runtime таблица координат остаётся доступна.
+- Карта использует OpenStreetMap standard tiles: видимая атрибуция обязательна; только интерактивная загрузка тайлов в просматриваемой области, без bulk download/prefetch/offline. Сервис best-effort без SLA.

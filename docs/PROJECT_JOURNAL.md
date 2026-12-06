@@ -1406,3 +1406,16 @@ AI-REALTY имеет два равноправных контура поиска
 - Финальный Windows CI run 47659384482 для commit c5aa07f5450c7f547abbcca88228f1a43e354ecc завершился success: Restore, Release Build (0 warnings / 0 errors), Domain 3/3, Infrastructure 63/63, total 66/66, EF snapshot clean, self-contained win-x64 publish, verification и upload artifact.
 - Артефакт `AI-REALTY-win-x64-self-contained`: 128,479,940 bytes; Artifact ID 15992335529; expires 2026-12-20 14:13:48 UTC. Прямая ссылка API: https://api.github.com/repos/cosmlool/AI-REALTY/actions/artifacts/15992335529/zip; доступ может потребовать авторизацию GitHub.
 - Ручная проверка пользователя новой сборки остаётся обязательной: проверить все разделы, корректность загрузки и отсутствие обрезанных/съехавших кнопок при обычном и развёрнутом окне. Этап 032 smoke-test на чистой Windows 10/11 также ещё не закрыт.
+
+
+## Этап 034 — интерактивная карта: завершение кода и Windows CI
+
+- Подключён Microsoft.Web.WebView2 1.0.4370.26, Leaflet 1.9.4 и стандартный HTTPS-тайловый слой OpenStreetMap. Создано отдельное окно MapWindow и локальный HTML map.html, копируемый в publish output.
+- В разделе «Карта» добавлена кнопка открытия интерактивной карты. Данные для маркеров формируются из уже сохранённых координат Listing и PropertyLead. Никаких координат из адреса на глаз не генерируется. Попап показывает название, город, адрес, источник и исходную ссылку.
+- Внешние ссылки из popup открываются системным браузером только при схеме HTTP(S). Значения popup вставляются через DOM textContent, не как HTML.
+- Для соблюдения OSM tile policy используются атрибуция, идентифицирующий User-Agent, виртуальный HTTPS-хост WebView2 для Referer, обычная загрузка только видимых тайлов. Нет bulk download, prefetch или offline tiles. OSM tile server не предоставляет SLA.
+- В первом commit `e64fdef022734cec3a1d801cdebc397303907339` CI 47660100667 упал, так как MapPoint/MapWindow добавлялись отдельным следующим коммитом. После добавления файлов run 47660134071 обнаружил конфликт WPF WebView2 control с C#/WinRT projection Windows App SDK. Исправление: `WebView2EnableCsWinRTProjection=false` в Desktop csproj.
+- Финальный CI [47660296644](https://github.com/cosmlool/AI-REALTY/actions/runs/47660296644) для commit `4a92e984e8290401b2591bd2a3c854c21c277a13` прошёл: Restore, Release Build (0 warnings/errors), Domain 3/3, Infrastructure 63/63, total 66/66, EF snapshot clean, self-contained win-x64 publish, publish verification и artifact upload.
+- Artifact `AI-REALTY-win-x64-self-contained`: 128,488,001 bytes; ID `15991819457`; SHA-256 `79b6b8069ebda9b86f738d19f879af64e2e97603dade956d73df56d666365eb5`; expiry 2026-12-20 14:22:40 UTC. Publish output: 779 files, 302.7 MB uncompressed.
+- WebView2 Runtime не включён в приложение и требуется отдельно. Карта загружает Leaflet и OSM tiles из интернета; без сети/WebView2 Runtime остаётся доступен табличный список координат.
+- Код этапа 034 закрыт, ручная проверка карты на Windows пользователя ожидается. Источник данных недвижимости ещё не подключён: data.mos.ru/torgi.mos.ru требуют проверки актуального официального API/export, набора, лицензии и квот перед адаптером.

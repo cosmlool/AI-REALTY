@@ -35,6 +35,7 @@ jobs:
           if (-not $exe) { throw 'Published application EXE was not found.' }
           if (-not (Test-Path (Join-Path $publish ($exe.BaseName + '.runtimeconfig.json')))) { throw 'Runtime config was not published.' }
           if (-not (Test-Path (Join-Path $publish ($exe.BaseName + '.deps.json')))) { throw 'Dependency manifest was not published.' }
+          if (-not (Test-Path (Join-Path $publish 'map.html'))) { throw 'Interactive map page was not published.' }
           $runtimeFiles = @('hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll', 'System.Private.CoreLib.dll')
           foreach ($runtimeFile in $runtimeFiles) {
             if (-not (Test-Path (Join-Path $publish $runtimeFile))) {
@@ -51,6 +52,7 @@ jobs:
           @('RelativePath`tLengthBytes`tSHA256') + $manifest | Set-Content -LiteralPath (Join-Path $publish 'publish-manifest.tsv') -Encoding utf8
           Write-Host ("Executable: {0}" -f $exe.Name)
           Write-Host ("Verified .NET runtime files: {0}" -f ($runtimeFiles -join ', '))
+          Write-Host 'Verified interactive map page: map.html'
           Write-Host ("Files: {0}; Size MB: {1:N1}" -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB))
       - name: Upload Windows x64 publish artifact
         uses: actions/upload-artifact@v4

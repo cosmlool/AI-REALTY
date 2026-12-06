@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-06
-Версия документа: 1.24
-Статус: этапы 017–033 прошли автоматические Windows CI-проверки; этап 033 ожидает ручной проверки навигации на ПК пользователя; этап 032 ожидает ручного smoke-теста на чистых Windows 10/11; внешний API/экспорт первого источника пока не подтверждён
+Версия документа: 1.25
+Статус: этапы 017–034 прошли автоматические Windows CI-проверки; этапы 032–034 ожидают ручной проверки на ПК пользователя; production API/экспорт первого источника данных пока не подтверждён
 
 ## Назначение
 
@@ -455,3 +455,18 @@ CI run 47383498759 обнаружил literal \\n в DealRequestsWindow.xaml.cs.
 - Windows CI: [47659384482](https://github.com/cosmlool/AI-REALTY/actions/runs/47659384482) — success. Release Build: 0 warnings / 0 errors; Domain 3/3; Infrastructure 63/63; всего 66/66; EF snapshot clean; self-contained win-x64 publish и upload artifact прошли.
 - Артефакт: `AI-REALTY-win-x64-self-contained`, 128,479,940 bytes, Artifact ID `15992335529`, доступен до 2026-12-20 14:13:48 UTC. Ссылка для скачивания: https://api.github.com/repos/cosmlool/AI-REALTY/actions/artifacts/15992335529/zip (может потребоваться вход в GitHub).
 - Этап 033 не закрыт полностью: пользователь должен проверить все пункты навигации и отображение кнопок/подписей в новой сборке. Этап 032 также ожидает отдельный чистый smoke-test Windows 10/11, включая уведомления и cold-start.
+
+
+## Этап 034 — интерактивная карта (код и CI завершены; ручной тест ожидается)
+
+- Выбран первый картографический слой: Leaflet 1.9.4 + OpenStreetMap HTTPS tiles в WPF WebView2. Решение описано в `docs/adr/ADR-005-MAP-PROVIDER.md`.
+- Добавлены `MapWindow.xaml`, `MapWindow.xaml.cs`, `map.html`; в разделе «Карта» появилась кнопка «Открыть интерактивную карту».
+- Маркеры строятся только по сохранённым координатам Listing и PropertyLead (целые микроградусы → decimal degrees). В popup отображаются название, город, адрес, источник и ссылка на исходную запись. Внешние ссылки разрешены только HTTP(S) и открываются браузером.
+- Используются WebView2 virtual host mapping и идентифицирующий User-Agent AI-REALTY; на карте видна атрибуция OpenStreetMap. Запрашиваются только тайлы области просмотра; bulk download, prefetch и offline maps не реализованы.
+- Добавлен `Microsoft.Web.WebView2` 1.0.4370.26. Для совместимости WPF WebView2 с Windows App SDK установлен `WebView2EnableCsWinRTProjection=false`. HTML `map.html` копируется в publish output.
+- Windows CI run [47660296644](https://github.com/cosmlool/AI-REALTY/actions/runs/47660296644) — success для commit `4a92e984e8290401b2591bd2a3c854c21c277a13`: Restore, Release Build (0 warnings / 0 errors), Domain 3/3, Infrastructure 63/63, total 66/66, EF snapshot clean, self-contained win-x64 publish, verification and artifact upload.
+- Artifact `AI-REALTY-win-x64-self-contained`: 128,488,001 bytes; ID `15991819457`; SHA-256 `79b6b8069ebda9b86f738d19f879af64e2e97603dade956d73df56d666365eb5`; expires 2026-12-20 14:22:40 UTC. [Скачать ZIP через GitHub API](https://api.github.com/repos/cosmlool/AI-REALTY/actions/artifacts/15991819457/zip), либо открыть страницу workflow run и раздел Artifacts.
+- Publish output: 779 файлов, 302.7 MB до ZIP-сжатия. WebView2 Runtime не включён в пакет приложения и должен быть установлен в Windows отдельно; нужен доступ к интернету для загрузки Leaflet и картографических тайлов.
+- Ограничения: стандартные публичные OSM tiles — best-effort без SLA; при росте нагрузки/коммерческом масштабировании заменить на коммерческого поставщика или собственный сервер. Геокодирование и автоматическое получение координат не реализованы.
+- Этап 034 закрыт по коду и CI; ручной запуск карты, отображение маркеров и переход по ссылкам на Windows 10/11 ещё не подтверждены.
+- Первый источник недвижимости (data.mos.ru или torgi.mos.ru) не подключён: актуальный официальный набор, API/export, лицензия и квоты должны быть подтверждены до production-адаптера. Следующий этап — проверка текущего паспорта набора и подключение первого разрешённого источника через общий adapter/parser pipeline.
