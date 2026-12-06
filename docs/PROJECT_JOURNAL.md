@@ -1347,3 +1347,24 @@ AI-REALTY имеет два равноправных контура поиска
 - Windows CI run 47563638232 для commit 58081bf83e549ce4efcc87433a24d47536fb817d: Restore success; Release Build success; 0 warnings / 0 errors; Domain 3/3; Infrastructure 63/63; всего 66/66; EF Core snapshot check success. https://github.com/cosmlool/AI-REALTY/actions/runs/47563638232.
 - Ручная проверка клика по toast при уже работающем приложении и при закрытом приложении на Windows 10/11 ещё не выполнена. CI подтверждает сборку и автоматические тесты, но не реальную COM-активацию/визуальный переход.
 - Этап 031 закрыт автоматической проверкой. Следующий этап 032 — проверить установку/запуск на чистой Windows 10/11, доступность Windows App Runtime и оба сценария активации уведомления; зафиксировать проверенные инструкции развёртывания.
+
+
+## Этап 032 — self-contained Windows x64 публикация и проверка состава артефакта
+
+### Реализация
+- Для проекта WPF закреплён `RuntimeIdentifier=win-x64`, необходимый Windows App SDK self-contained targets на этапе Build.
+- В workflow добавлены публикация `win-x64` с `--self-contained true` и `WindowsAppSDKSelfContained=true`, а также upload artifact на 14 дней.
+- Первоначальный CI run `47564915051` выявил ошибку: Windows App SDK не видел поддерживаемую архитектуру на обычном Build, потому что RID передавался только в команду Publish. Исправление внесено в проектный файл и подтверждено успешным run `47567910546`.
+- Следующее усиление workflow: проверяются четыре обязательных файла встроенного .NET runtime; полный список публикации рекурсивно записывается в `publish-manifest.tsv` с размерами и SHA-256.
+
+### Тестирование и артефакт
+- Финальный Windows CI run `47570631052` на commit `45544e00f77f5d8cbde89346a5e3cda16bd776ef`: Restore, Release Build, Test, EF Core model snapshot, Publish, Verify publish output и Upload artifact — success.
+- Артефакт `AI-REALTY-win-x64-self-contained`: 128,464,373 bytes; artifact ID `15954306531`; архивный SHA-256 `c6e57472ee81d48021e3b8ca2fb0d310af7897da9980c7e465053c5e175ccf36`; истекает 2026-12-19 21:22:24 UTC.
+- Workflow: https://github.com/cosmlool/AI-REALTY/actions/runs/47570631052.
+- Отдельный более ранний run `47567910546` также подтвердил self-contained publish и загрузку артефакта, но финальная версия workflow с runtime-file checks и manifest подтверждена именно run `47570631052`.
+
+### Статус / ограничения
+- Автоматическая часть этапа 032 завершена.
+- Ручная проверка на чистых Windows 10 22H2 x64 и Windows 11 x64 не выполнялась из CI: нет подтверждения запуска WPF UI, создания локальной SQLite, фактического показа toast, перехода по клику и cold-start COM activation.
+- Не объявлять приложение готовым к пользовательскому развёртыванию до этих проверок.
+- Этап 032 остаётся открытым до ручного smoke-test на обеих версиях Windows и фиксации результатов.
