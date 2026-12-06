@@ -110,3 +110,16 @@ GitHub Actions workflow `.github/workflows/build.yml` выполняет restore
 - Подготовка self-contained артефакта не заменяет фактическую проверку на чистой Windows 10/11. До неё холодная COM-активация и системный toast остаются неподтверждёнными.
 - Целевой артефакт этапа — x64. ARM64/x86 не публикуются.
 - Пользовательские данные и SQLite не входят в publish artifact.
+
+
+### Этап 032 — CI-публикация self-contained Windows x64 (2026-12-06)
+- Финальная автоматическая проверка: [workflow run 47570631052](https://github.com/cosmlool/AI-REALTY/actions/runs/47570631052), commit `45544e00f77f5d8cbde89346a5e3cda16bd776ef`.
+- Все шаги прошли: Restore, Release Build, Test, EF Core model snapshot, self-contained Publish, Verify publish output, Upload artifact.
+- Артефакт `AI-REALTY-win-x64-self-contained`: 128,464,373 bytes; archive SHA-256 `c6e57472ee81d48021e3b8ca2fb0d310af7897da9980c7e465053c5e175ccf36`; срок хранения до 2026-12-19 21:22:24 UTC.
+- Workflow проверяет EXE, runtimeconfig, deps manifest и файлы `hostfxr.dll`, `hostpolicy.dll`, `coreclr.dll`, `System.Private.CoreLib.dll`; создаёт `publish-manifest.tsv` с путями, размерами и SHA-256.
+- Артефакт скачивается со страницы workflow run, раздел Artifacts. Распаковывать нужно целиком, не переносить один EXE отдельно от остальных файлов.
+
+### Результаты ручного тестирования — ещё не выполнены
+- CI не является проверкой интерактивного WPF-приложения. На чистых Windows 10 22H2 x64 и Windows 11 x64 требуется выполнить шаги раздела «Ручная проверка на чистой машине» выше.
+- До ручного smoke-test не подтверждены запуск UI, инициализация SQLite, тестовый Windows toast, переход в правильную заявку по нажатию и cold-start после закрытия приложения.
+- Этап 032 остаётся открытым до внесения реальных результатов этих проверок.
