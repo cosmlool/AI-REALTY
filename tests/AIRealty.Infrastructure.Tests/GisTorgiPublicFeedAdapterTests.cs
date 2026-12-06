@@ -16,7 +16,7 @@ public sealed class GisTorgiPublicFeedAdapterTests
         var adapter = new GisTorgiPublicFeedAdapter(client);
         var batch = await adapter.FetchAsync(new SourceFetchRequest(1, null, null, null, 100), CancellationToken.None);
 
-        var record = Assert.Contains(batch.Records, x => x.ExternalId == "commercial-1") ? batch.Records.Single(x => x.ExternalId == "commercial-1") : throw new Xunit.Sdk.XunitException("Commercial lot was not returned.");
+        var record = batch.Records.Single(x => x.ExternalId == "commercial-1");
         Assert.Equal("commercial-1", record.ExternalId);
         Assert.Equal("https://torgi.gov.ru/new/public/notices/view/commercial-1", record.SourceUrl);
         var normalized = new ListingPayloadNormalizer().Normalize(record.RawJson);
