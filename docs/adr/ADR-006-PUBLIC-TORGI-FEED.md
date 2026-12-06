@@ -36,3 +36,10 @@
 ## Проверка
 
 CI должен подтвердить Release build, все tests, EF model snapshot и self-contained win-x64 publish. Ручной smoke test — отдельно на Windows пользователя.
+
+
+### Группировка лотов одного извещения
+Официальное извещение может содержать несколько lot records с одним URL. Они группируются в одну локальную Listing, чтобы сохранить уникальность URL в существующей схеме. Полный массив исходных lot payload сохраняется; цена/площадь/координаты при неоднозначном составе не назначаются.
+
+### CI результат
+Windows CI run 47662884779: 0 build warnings/errors, 3 Domain tests + 67 Infrastructure tests passed, EF model snapshot clean, self-contained win-x64 publish and artifact upload successful. Ручная проверка импорта на пользовательской Windows остаётся открытой.
