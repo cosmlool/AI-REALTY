@@ -71,8 +71,8 @@ public sealed class GisTorgiPublicFeedAdapterTests
         var normalized = new ListingPayloadNormalizer().Normalize(record.RawJson);
         Assert.True(normalized.IsValid);
         Assert.Null(normalized.Fields!.PriceMinor);
-        Assert.Contains("2 лотов", record.RawJson!);
         using var payload = System.Text.Json.JsonDocument.Parse(record.RawJson!);
+        Assert.Contains("2 лотов", payload.RootElement.GetProperty("title").GetString()!);
         Assert.Equal(2, payload.RootElement.GetProperty("sourcePayload").GetArrayLength());
     }
 
