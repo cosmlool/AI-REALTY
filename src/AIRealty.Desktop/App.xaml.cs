@@ -31,6 +31,7 @@ public partial class App : WpfApplication
                 services.AddInfrastructure($"Data Source={databasePath}");
                 services.AddIntegrations();
                 services.AddScoped<MainWindow>();
+                services.AddScoped<WorkspaceSectionWindow>();
                 services.AddScoped<DealRequestsWindow>();
                 services.AddScoped<CalendarWindow>();
                 services.AddScoped<NotificationSettingsWindow>();

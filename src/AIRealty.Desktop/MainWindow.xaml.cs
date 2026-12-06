@@ -41,6 +41,40 @@ public partial class MainWindow : Window
         window.ShowDialog();
     }
 
+
+    private void ShowUnifiedSearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        Activate();
+        SearchTextBox.Focus();
+    }
+
+    private void OpenListingsButton_Click(object sender, RoutedEventArgs e) =>
+        OpenWorkspaceSection("Listings");
+
+    private void OpenDirectSearchButton_Click(object sender, RoutedEventArgs e) =>
+        OpenWorkspaceSection("DirectSearch");
+
+    private void OpenOwnersButton_Click(object sender, RoutedEventArgs e) =>
+        OpenWorkspaceSection("Owners");
+
+    private void OpenMapButton_Click(object sender, RoutedEventArgs e) =>
+        OpenWorkspaceSection("Map");
+
+    private void OpenClientsButton_Click(object sender, RoutedEventArgs e) =>
+        OpenWorkspaceSection("Clients");
+
+    private void OpenSourcesButton_Click(object sender, RoutedEventArgs e) =>
+        OpenWorkspaceSection("Sources");
+
+    private void OpenWorkspaceSection(string sectionKey)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var window = scope.ServiceProvider.GetRequiredService<WorkspaceSectionWindow>();
+        window.SectionKey = sectionKey;
+        window.Owner = this;
+        window.ShowDialog();
+    }
+
     private void OpenDealRequestsButton_Click(object sender, RoutedEventArgs e)
     {
         using var scope = _scopeFactory.CreateScope();
