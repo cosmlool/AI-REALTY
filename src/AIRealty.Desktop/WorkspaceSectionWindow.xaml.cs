@@ -15,6 +15,8 @@ public partial class WorkspaceSectionWindow : Window
     private readonly IDealRequestWorkspaceService _workspaceService;
     private readonly IPropertyRecordDetailsService _detailsService;
 
+    private IReadOnlyList<MapPoint> _mapPoints = Array.Empty<MapPoint>();
+
     public string SectionKey { get; set; } = string.Empty;
 
     public WorkspaceSectionWindow(
@@ -42,6 +44,7 @@ public partial class WorkspaceSectionWindow : Window
         RefreshButton.IsEnabled = false;
         AddClientButton.Visibility = Visibility.Collapsed;
         OpenDetailsButton.Visibility = Visibility.Collapsed;
+        OpenInteractiveMapButton.Visibility = Visibility.Collapsed;
 
         try
         {
@@ -168,7 +171,7 @@ public partial class WorkspaceSectionWindow : Window
     {
         SectionTitleTextBlock.Text = "Карта объектов";
         SectionDescriptionTextBlock.Text =
-            "Пока картографический провайдер не выбран, здесь доступен список объектов с координатами. Интерактивную карту подключим отдельным этапом без выдуманных точек.";
+            "Интерактивная карта OpenStreetMap показывает только объявления и потенциальные объекты с сохранёнными координатами. Точки не вычисляются и не подменяются приблизительными адресами.";
         var listings = await (
             from listing in _db.Listings.AsNoTracking()
             join source in _db.Sources.AsNoTracking() on listing.SourceId equals source.Id
@@ -196,9 +199,20 @@ public partial class WorkspaceSectionWindow : Window
         ).ToListAsync();
 
         var rows = listings.Concat(leads).ToList();
+        _mapPoints = rows.Select(row =>
+        {
+            if (!double.TryParse(row.Latitude, NumberStyles.Float, CultureInfo.InvariantCulture, out var latitude) ||
+                !double.TryParse(row.Longitude, NumberStyles.Float, CultureInfo.InvariantCulture, out var longitude))
+                return null;
+
+            return new MapPoint(row.RecordId, row.ResultKind ?? string.Empty, row.Title,
+                row.City, row.Address, row.Source, row.SourceUrl, latitude, longitude);
+        }).Where(point => point is not null).Cast<MapPoint>().ToList();
+
         RecordsDataGrid.ItemsSource = rows;
         OpenDetailsButton.Visibility = Visibility.Visible;
-        SectionStatusTextBlock.Text = $"Объектов с координатами: {rows.Count}. Это пока табличный режим; интерактивный картографический слой ещё не подключён.";
+        OpenInteractiveMapButton.Visibility = Visibility.Visible;
+        SectionStatusTextBlock.Text = $"Объектов с координатами: {_mapPoints.Count}. Нажмите «Открыть интерактивную карту» для просмотра точек.";
     }
 
     private async Task LoadClientsAsync()
@@ -232,6 +246,11 @@ public partial class WorkspaceSectionWindow : Window
             .ToListAsync();
         RecordsDataGrid.ItemsSource = rows;
         SectionStatusTextBlock.Text = $"Зарегистрировано источников: {rows.Count}.";
+    }
+
+    private void OpenInteractiveMapButton_Click(object sender, RoutedEventArgs e)
+    {
+        new MapWindow(_mapPoints) { Owner = this }.ShowDialog();
     }
 
     private async void AddClientButton_Click(object sender, RoutedEventArgs e)

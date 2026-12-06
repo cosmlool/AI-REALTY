@@ -14,5 +14,7 @@
     <ProjectReference Include="../AIRealty.Integrations/AIRealty.Integrations.csproj" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <Content Include="map.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -19,6 +19,9 @@
                        Foreground="#647386" Margin="0,6,0,0" />
         </StackPanel>
         <WrapPanel Grid.Row="1" Margin="0,0,0,12">
+            <Button x:Name="OpenInteractiveMapButton" Content="Открыть интерактивную карту" MinWidth="205" Height="34"
+                    Padding="12,4" Margin="0,0,8,6" Visibility="Collapsed"
+                    Click="OpenInteractiveMapButton_Click" />
             <Button x:Name="RefreshButton" Content="Обновить" MinWidth="112" Height="34"
                     Padding="12,4" Margin="0,0,8,6" Click="RefreshButton_Click" />
             <Button x:Name="AddClientButton" Content="Добавить клиента" MinWidth="145" Height="34"
