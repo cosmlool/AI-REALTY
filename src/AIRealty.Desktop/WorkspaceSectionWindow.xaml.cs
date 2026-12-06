@@ -126,10 +126,11 @@ public partial class WorkspaceSectionWindow : Window
             orderby lead.LastSeenUtc descending
             select new WorkspaceGridRow(
                 lead.Id, "Потенциальный объект", lead.DisplayName ?? "Без названия",
-                Address: lead.AddressText, City: lead.City, PropertyType: lead.PropertyType,
-                Area: FormatArea(lead.ApproxAreaHundredthsSqm), Source: source.DisplayName,
-                Status: lead.DiscoveryStatus, Confidence: lead.ConfidenceScore,
-                SourceUrl: lead.SourceUrl, ResultKind: "PropertyLead")
+                null, null, null, null, null,
+                lead.AddressText, lead.City, lead.PropertyType, null, null,
+                FormatArea(lead.ApproxAreaHundredthsSqm), source.DisplayName,
+                lead.DiscoveryStatus, null, lead.ConfidenceScore,
+                null, null, null, lead.SourceUrl, "PropertyLead")
         ).Take(500).ToListAsync();
         RecordsDataGrid.ItemsSource = rows;
         OpenDetailsButton.Visibility = Visibility.Visible;
@@ -151,13 +152,13 @@ public partial class WorkspaceSectionWindow : Window
                 contact.Id,
                 owner == null ? "Контакт" : "Связь с объектом",
                 contact.DisplayName,
-                Company: contact.CompanyName,
-                Phone: contact.Phone,
-                Email: contact.Email,
-                Role: owner == null ? "Не указана" : owner.ClaimedRole,
-                Verification: owner == null ? "Не проверен" : owner.VerificationStatus,
-                Status: owner == null ? "Контакт" : owner.LeadStatus,
-                Confidence: owner == null ? null : owner.ConfidenceScore)
+                contact.CompanyName, contact.Phone, contact.Email,
+                owner == null ? "Не указана" : owner.ClaimedRole,
+                owner == null ? "Не проверен" : owner.VerificationStatus,
+                null, null, null, null, null, null, null,
+                owner == null ? "Контакт" : owner.LeadStatus,
+                null, owner == null ? null : owner.ConfidenceScore,
+                null, null, null, null, null)
         ).Take(1000).ToListAsync();
         RecordsDataGrid.ItemsSource = rows;
         SectionStatusTextBlock.Text = $"Показано контактов и связей: {rows.Count}. Источник и доказательства доступны в карточке соответствующей записи.";
@@ -174,11 +175,11 @@ public partial class WorkspaceSectionWindow : Window
             where !listing.IsArchived && listing.LatitudeE6.HasValue && listing.LongitudeE6.HasValue
             select new WorkspaceGridRow(
                 listing.Id, "Объявление", listing.Title ?? "Без названия",
-                Address: listing.AddressText, City: listing.City, Source: source.DisplayName,
-                Status: listing.ListingStatus,
-                Latitude: FormatCoordinate(listing.LatitudeE6),
-                Longitude: FormatCoordinate(listing.LongitudeE6),
-                SourceUrl: listing.SourceUrl, ResultKind: "Listing")
+                null, null, null, null, null,
+                listing.AddressText, listing.City, null, null, null, null,
+                source.DisplayName, listing.ListingStatus, null, null,
+                FormatCoordinate(listing.LatitudeE6), FormatCoordinate(listing.LongitudeE6),
+                null, listing.SourceUrl, "Listing")
         ).ToListAsync();
 
         var leads = await (
@@ -187,11 +188,11 @@ public partial class WorkspaceSectionWindow : Window
             where lead.LatitudeE6.HasValue && lead.LongitudeE6.HasValue
             select new WorkspaceGridRow(
                 lead.Id, "Потенциальный объект", lead.DisplayName ?? "Без названия",
-                Address: lead.AddressText, City: lead.City, Source: source.DisplayName,
-                Status: lead.DiscoveryStatus,
-                Latitude: FormatCoordinate(lead.LatitudeE6),
-                Longitude: FormatCoordinate(lead.LongitudeE6),
-                SourceUrl: lead.SourceUrl, ResultKind: "PropertyLead")
+                null, null, null, null, null,
+                lead.AddressText, lead.City, null, null, null, null,
+                source.DisplayName, lead.DiscoveryStatus, null, null,
+                FormatCoordinate(lead.LatitudeE6), FormatCoordinate(lead.LongitudeE6),
+                null, lead.SourceUrl, "PropertyLead")
         ).ToListAsync();
 
         var rows = listings.Concat(leads).ToList();
@@ -222,10 +223,12 @@ public partial class WorkspaceSectionWindow : Window
             .OrderBy(x => x.DisplayName)
             .Select(x => new WorkspaceGridRow(
                 x.Id, x.AdapterKind, x.DisplayName,
-                Source: x.Code,
-                Status: x.IsEnabled ? "Включён" : "Отключён",
-                Verification: x.SourceCategory,
-                NextRun: x.PollIntervalSeconds.ToString(CultureInfo.InvariantCulture) + " сек."))
+                null, null, null, null, x.SourceCategory,
+                null, null, null, null, null, null, x.Code,
+                x.IsEnabled ? "Включён" : "Отключён",
+                null, null, null, null,
+                x.PollIntervalSeconds.ToString(CultureInfo.InvariantCulture) + " сек.",
+                null, null))
             .ToListAsync();
         RecordsDataGrid.ItemsSource = rows;
         SectionStatusTextBlock.Text = $"Зарегистрировано источников: {rows.Count}.";
