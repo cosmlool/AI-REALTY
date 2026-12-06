@@ -38,6 +38,7 @@ public partial class App : WpfApplication
                 services.AddSingleton<NotificationActivationRouter>();
                 services.AddSingleton<IWindowsAppNotificationSender, WindowsAppNotificationSender>();
                 services.AddHostedService<DesktopNotificationBackgroundService>();
+                services.AddHostedService<TorgiPublicFeedSyncHostedService>();
             })
             .Build();
 

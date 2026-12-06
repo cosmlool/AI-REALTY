@@ -10,5 +10,6 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../src/AIRealty.Infrastructure/AIRealty.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/AIRealty.Integrations/AIRealty.Integrations.csproj" />
   </ItemGroup>
 </Project>
