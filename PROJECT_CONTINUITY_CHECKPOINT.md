@@ -478,7 +478,7 @@ CI run 47383498759 обнаружил literal \\n в DealRequestsWindow.xaml.cs.
 - Feed не требует API key/login; исходные ссылки лотов сохраняются на официальные извещения `torgi.gov.ru`.
 - Добавлен `GisTorgiPublicFeedAdapter` как `ISourceAdapter`, который переводит source payload в общий JSON-контракт; далее работают единый `ListingPayloadNormalizer` и `ListingCollectionService`.
 - Фильтр: Москва + Московская область; `commercial` + `parking`; только `accepting`.
-- Snapshot 2026-12-06 07:43 UTC: 198 подходящих лотов из 951 в feed.
+- Snapshot 2026-12-06 07:43 UTC: 198 подходящих лотов из 951 в feed; после группировки повторяющихся URL — 192 уникальных извещения.
 - Цена RUB, тип сделки, адреса, регион, доступная площадь и координаты нормализуются; если площадь/координаты неоднозначны или отсутствуют, поля остаются пустыми. Полный lot JSON сохраняется.
 - Автоматическая регистрация Source и синхронизация при старте; далее каждые 6 часов. Пагинация до 100, cursor привязан к generated_at snapshot.
 - Тесты адаптера добавлены в Infrastructure.Tests; Windows CI run 47662884779 подтвердил 70/70 тестов, build 0/0, EF snapshot clean и self-contained publish.
