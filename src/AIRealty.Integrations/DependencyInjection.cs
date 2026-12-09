@@ -11,6 +11,8 @@ public static class DependencyInjection
     {
         services.AddHttpClient<GisTorgiPublicFeedAdapter>(client =>
             client.Timeout = TimeSpan.FromSeconds(45));
+        services.AddHttpClient<OpenStreetMapPbfDownloader>(client =>
+            client.Timeout = Timeout.InfiniteTimeSpan);
         services.AddSingleton<ISourceAdapterDescriptor>(provider =>
             provider.GetRequiredService<GisTorgiPublicFeedAdapter>());
         services.AddSingleton<ISourceAdapterCatalog, SourceAdapterCatalog>();

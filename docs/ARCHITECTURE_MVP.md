@@ -365,3 +365,8 @@ Application поддерживает несколько DealRequestLocation на
 - Сохраняются OSM object type/id, исходный URL, tags, snapshot date и атрибуция OSM. Объекты — PropertyLead, не подтверждённые собственники или предложения.
 - Лицензия ODbL 1.0: attribution и share-alike обязательны для производной базы. См. ADR-006.
 - Реализация адаптера и импорта ещё не выполнена; это решение/план, не подключённый источник.
+
+
+## OpenStreetMap regional extract — implementation in progress
+
+The first implementation slice adds a streaming Geofabrik PBF downloader under `%LOCALAPPDATA%\\AI-REALTY\\OpenStreetMap`. It validates the provider's published MD5 before atomically replacing the previous extract and reuses an unchanged local file. The downloader is registered through `IHttpClientFactory` and covered by tests. It does not yet parse PBF, create property leads, or expose a user import command; OSM remains an unconnected source until those pieces and exact Moscow/Moscow Oblast polygon filtering are complete.
