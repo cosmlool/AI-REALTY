@@ -11,11 +11,16 @@ public static class DependencyInjection
     {
         services.AddHttpClient<GisTorgiPublicFeedAdapter>(client =>
             client.Timeout = TimeSpan.FromSeconds(45));
-        services.AddHttpClient<OpenStreetMapPbfDownloader>(client =>
+        services.AddHttpClient("OpenStreetMapPbfDownloader", client =>
             client.Timeout = Timeout.InfiniteTimeSpan);
+        services.AddSingleton(provider => new OpenStreetMapPbfDownloader(
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient("OpenStreetMapPbfDownloader")));
         services.AddSingleton<OpenStreetMapPbfFeatureScanner>();
+        services.AddSingleton<OpenStreetMapPropertyDiscoveryAdapter>();
         services.AddSingleton<ISourceAdapterDescriptor>(provider =>
             provider.GetRequiredService<GisTorgiPublicFeedAdapter>());
+        services.AddSingleton<ISourceAdapterDescriptor>(provider =>
+            provider.GetRequiredService<OpenStreetMapPropertyDiscoveryAdapter>());
         services.AddSingleton<ISourceAdapterCatalog, SourceAdapterCatalog>();
         services.AddScoped<IListingCollectionService, ListingCollectionService>();
         services.AddScoped<IPropertyDiscoveryService, PropertyDiscoveryService>();

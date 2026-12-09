@@ -4,6 +4,7 @@ using System.Windows;
 using AIRealty.Application.Abstractions;
 using AIRealty.Application.Contracts;
 using AIRealty.Application.Services;
+using AIRealty.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace AIRealty.Desktop;
@@ -14,6 +15,7 @@ public partial class WorkspaceSectionWindow : Window
     private readonly IUnifiedPropertySearchService _searchService;
     private readonly IDealRequestWorkspaceService _workspaceService;
     private readonly IPropertyRecordDetailsService _detailsService;
+    private readonly IPropertyDiscoveryService _propertyDiscoveryService;
 
     private IReadOnlyList<MapPoint> _mapPoints = Array.Empty<MapPoint>();
 
@@ -23,12 +25,14 @@ public partial class WorkspaceSectionWindow : Window
         IAppDbContext db,
         IUnifiedPropertySearchService searchService,
         IDealRequestWorkspaceService workspaceService,
-        IPropertyRecordDetailsService detailsService)
+        IPropertyRecordDetailsService detailsService,
+        IPropertyDiscoveryService propertyDiscoveryService)
     {
         _db = db;
         _searchService = searchService;
         _workspaceService = workspaceService;
         _detailsService = detailsService;
+        _propertyDiscoveryService = propertyDiscoveryService;
         InitializeComponent();
     }
 
@@ -45,6 +49,7 @@ public partial class WorkspaceSectionWindow : Window
         AddClientButton.Visibility = Visibility.Collapsed;
         OpenDetailsButton.Visibility = Visibility.Collapsed;
         OpenInteractiveMapButton.Visibility = Visibility.Collapsed;
+        ImportOpenStreetMapButton.Visibility = Visibility.Collapsed;
 
         try
         {
@@ -122,7 +127,7 @@ public partial class WorkspaceSectionWindow : Window
     {
         SectionTitleTextBlock.Text = "Прямой поиск объектов";
         SectionDescriptionTextBlock.Text =
-            "Объекты, найденные вне обычных объявлений. Записи остаются потенциальными объектами до отдельного подтверждения.";
+            "Объекты, найденные вне обычных объявлений. Записи остаются потенциальными объектами до отдельного подтверждения. OpenStreetMap — географические зацепки, а не сведения о собственниках или доступности.";
         var rows = await (
             from lead in _db.PropertyLeads.AsNoTracking()
             join source in _db.Sources.AsNoTracking() on lead.SourceId equals source.Id
@@ -137,7 +142,78 @@ public partial class WorkspaceSectionWindow : Window
         ).Take(500).ToListAsync();
         RecordsDataGrid.ItemsSource = rows;
         OpenDetailsButton.Visibility = Visibility.Visible;
+        ImportOpenStreetMapButton.Visibility = Visibility.Visible;
         SectionStatusTextBlock.Text = $"Загружено записей: {rows.Count}. Неподтверждённая запись не считается доказанным правом собственности.";
+    }
+
+    private async void ImportOpenStreetMapButton_Click(object sender, RoutedEventArgs e)
+    {
+        ImportOpenStreetMapButton.IsEnabled = false;
+        RefreshButton.IsEnabled = false;
+        try
+        {
+            const string sourceCode = "openstreetmap-central-fed-district";
+            var source = await _db.Sources.SingleOrDefaultAsync(x => x.Code == sourceCode);
+            if (source is null)
+            {
+                var now = DateTimeOffset.UtcNow;
+                source = new Source
+                {
+                    Code = sourceCode,
+                    DisplayName = "OpenStreetMap — коммерческие объекты Москвы и Московской области",
+                    AdapterKind = "PropertyDiscovery",
+                    SourceCategory = "OpenMapData",
+                    IsEnabled = true,
+                    PollIntervalSeconds = 86_400,
+                    CreatedUtc = now,
+                    UpdatedUtc = now
+                };
+                _db.Sources.Add(source);
+                await _db.SaveChangesAsync();
+            }
+
+            var totalReceived = 0;
+            var totalCreated = 0;
+            var totalUpdated = 0;
+            var totalUnchanged = 0;
+            var pageCount = 0;
+            var hasMore = true;
+            while (hasMore && pageCount < 1000)
+            {
+                SectionStatusTextBlock.Text = pageCount == 0
+                    ? "Загрузка и проверка регионального PBF. Первый запуск может занять продолжительное время..."
+                    : $"Импорт OpenStreetMap: обработано страниц {pageCount}, записей получено {totalReceived}.";
+                var result = await _propertyDiscoveryService.DiscoverAsync(source.Id, null, CancellationToken.None);
+                if (result.Status is not ("Completed" or "CompletedWithWarnings"))
+                {
+                    SectionStatusTextBlock.Text = $"Импорт остановлен. Статус: {result.Status}. Проверьте журнал запуска источника.";
+                    break;
+                }
+
+                totalReceived += result.ItemsReceived;
+                totalCreated += result.ItemsCreated;
+                totalUpdated += result.ItemsUpdated;
+                totalUnchanged += result.ItemsUnchanged;
+                hasMore = result.HasMore;
+                pageCount++;
+            }
+
+            await LoadDirectSearchAsync();
+            SectionStatusTextBlock.Text = hasMore
+                ? $"Импорт приостановлен после {pageCount} страниц. Получено: {totalReceived}; создано: {totalCreated}; обновлено: {totalUpdated}; без изменений: {totalUnchanged}. Нажмите импорт ещё раз для продолжения."
+                : $"Импорт OpenStreetMap завершён. Получено: {totalReceived}; создано: {totalCreated}; обновлено: {totalUpdated}; без изменений: {totalUnchanged}. Данные — географические зацепки по ODbL, не подтверждение собственности или доступности.";
+        }
+        catch (Exception exception)
+        {
+            SectionStatusTextBlock.Text = "Не удалось выполнить импорт OpenStreetMap.";
+            MessageBox.Show($"Ошибка импорта OpenStreetMap: {exception.Message}", "AI-REALTY",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            ImportOpenStreetMapButton.IsEnabled = true;
+            RefreshButton.IsEnabled = true;
+        }
     }
 
     private async Task LoadOwnersAsync()
