@@ -63,3 +63,16 @@ AI-REALTY должен находить физические коммерчес�
 - Добавлена ручная кнопка импорта в «Прямом поиске объектов»; нет автозагрузки большого PBF при старте.
 - Windows CI run 48413118344: Build 0 warnings/errors, tests 98/98, EF snapshot clean, self-contained win-x64 publish successful.
 - Ручная проверка на реальном текущем Geofabrik PBF остаётся обязательной. Nested relation members пока не поддерживаются; incomplete boundaries cause a hard failure, never bbox fallback.
+
+
+## Этап 042 — хранение результатов сканирования
+
+Результаты PBF scan не должны полностью размещаться в RAM. Реализован checksum-addressed SQLite snapshot:
+- scanner callback пишет записи в временную SQLite базу;
+- checksum и count фиксируются только после успешного завершения scan;
+- готовый файл атомарно продвигается в `features-{md5}.sqlite`;
+- страницы читаются keyset pagination по sequence, максимум 100;
+- неудачный/отменённый scan не создаёт финальный snapshot;
+- смена Geofabrik checksum приводит к новому снимку.
+
+Код commit `84b4d03b37272bba74c0d11010913f0168a111a6`; Windows CI run `48414343303` pending at documentation time. Actual user-side PBF import remains open.

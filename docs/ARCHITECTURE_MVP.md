@@ -401,3 +401,12 @@ Stage 041 code commits: `c0c4f94a645ad9db3a6c3c680da64ef58f1c5787`, `ac761821bf2
 
 
 The manual import is launched from the Direct Search workspace. The source row is created on first use, the PBF download is checksum-verified, and scanner failure is recorded in CollectionRun without falling back to approximate boundaries. ODbL attribution is shown in the UI. Published artifact for the verified code: ID `16337049680`, SHA-256 `465bd8998b7c16e3a6b889d25db8a73233f6e28d94368a873a54dbdb042ed2c8`. User-side first-run verification remains open.
+
+
+## OpenStreetMap disk-backed feature snapshot (stage 042)
+
+The OSM discovery adapter no longer materializes the full regional feature set in a process-wide list. `OpenStreetMapFeatureSnapshotStore` writes scanner callbacks to a temporary SQLite database, commits checksum/count metadata only after a complete scan, then atomically promotes the file to a checksum-addressed cache. Interrupted or failed scans do not create a completed snapshot.
+
+Discovery pages are read from SQLite using keyset pagination over the snapshot sequence; the adapter returns at most 100 records per request. The continuation cursor carries the Geofabrik checksum and last sequence. The adapter retains only the cache path/checksum in memory. Automated tests cover stable page continuation, failed-build cleanup, and checksum mismatch rejection.
+
+Stage 042 commit: `84b4d03b37272bba74c0d11010913f0168a111a6`. Windows CI run `48414343303` was pending when this entry was recorded. User-side import against the real current PBF remains unverified.
