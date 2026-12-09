@@ -387,3 +387,5 @@ The integration layer now contains a ring assembler that joins fragmented OSM wa
 ## OSM administrative boundary extraction (stage 040)
 
 The PBF scanner now collects target level-4 administrative relations for Moscow (RU-MOW) and Moscow Oblast (RU-MOS), stages boundary way node references and commercial candidates in temporary SQLite, assembles outer/inner rings, validates both polygons, and only then emits candidates whose coordinates fall inside either exact polygon. It does not fall back to a bounding box. Direct way members are supported; nested relation members and end-to-end PropertyDiscoveryService/UI wiring remain outstanding.
+
+The boundary-way membership index is loaded once from SQLite before the ways pass, avoiding a per-way database lookup across the entire regional extract.

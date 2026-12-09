@@ -1510,6 +1510,7 @@ AI-REALTY имеет два равноправных контура поиска
 
 - Реализован disk-backed multi-pass scan: первый проход сохраняет node coordinates и target admin relations, второй сохраняет необходимые boundary way node references и коммерческие feature candidates во временную SQLite staging БД, финальный проход выпускает только candidates внутри валидированных полигонов.
 - Relation selector принимает только `boundary=administrative` + `admin_level=4` и коды `RU-MOW` / `RU-MOS`; при отсутствии ISO допускает точное имя Москвы/Московской области. Неоднозначные/дублирующиеся target relations приводят к ошибке.
+- Оптимизирован проход по ways: все ссылки на boundary ways загружаются из SQLite один раз в компактный индекс, вместо SQL lookup на каждом way полного PBF.
 - Для каждой из двух областей требуется ровно одна relation и хотя бы один корректный outer ring. Незамкнутые сегменты, отсутствующие node coordinates и неполные контуры не заменяются bbox и не исправляются догадками.
 - Поддержаны прямые way members с ролями outer/inner, включая multi-way rings и уже замкнутые member ways. Nested relation members ещё не реализованы.
 - Кандидаты хранятся на диске до построения обоих административных полигонов; callback не вызывается, пока точные границы не прошли валидацию.
