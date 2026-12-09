@@ -11,6 +11,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <TextBlock x:Name="SectionTitleTextBlock" Text="Раздел" FontSize="25"
@@ -25,6 +26,9 @@
             <Button x:Name="ImportOpenStreetMapButton" Content="Импортировать OpenStreetMap" MinWidth="220" Height="34"
                     Padding="12,4" Margin="0,0,8,6" Visibility="Collapsed"
                     Click="ImportOpenStreetMapButton_Click" />
+            <Button x:Name="CancelOpenStreetMapImportButton" Content="Отменить импорт" MinWidth="140" Height="34"
+                    Padding="12,4" Margin="0,0,8,6" Visibility="Collapsed"
+                    Click="CancelOpenStreetMapImportButton_Click" />
             <Button x:Name="RefreshButton" Content="Обновить" MinWidth="112" Height="34"
                     Padding="12,4" Margin="0,0,8,6" Click="RefreshButton_Click" />
             <Button x:Name="AddClientButton" Content="Добавить клиента" MinWidth="145" Height="34"
@@ -41,8 +45,11 @@
                   Background="White" HeadersVisibility="Column"
                   GridLinesVisibility="Horizontal"
                   CanUserResizeColumns="True" CanUserReorderColumns="True" />
-        <TextBlock x:Name="SectionStatusTextBlock" Grid.Row="3"
-                   Foreground="#647386" Margin="0,12,0,0"
+        <ProgressBar x:Name="OpenStreetMapImportProgressBar" Grid.Row="3" Height="6"
+                     Margin="0,10,0,0" Minimum="0" Maximum="100"
+                     Visibility="Collapsed" />
+        <TextBlock x:Name="SectionStatusTextBlock" Grid.Row="4"
+                   Foreground="#647386" Margin="0,8,0,0"
                    TextWrapping="Wrap" />
     </Grid>
 </Window>

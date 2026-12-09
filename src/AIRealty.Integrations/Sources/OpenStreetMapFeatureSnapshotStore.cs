@@ -19,7 +19,7 @@ public sealed class OpenStreetMapFeatureSnapshotStore
         string destinationPath,
         string checksum,
         Func<Func<OpenStreetMapFeature, CancellationToken, Task>, CancellationToken, Task> populate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IProgress<OpenStreetMapImportProgress>? progress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(checksum);
@@ -101,6 +101,8 @@ public sealed class OpenStreetMapFeatureSnapshotStore
                     observed.Value = feature.ObservedAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
                     await insert.ExecuteNonQueryAsync(ct);
                     sequence++;
+                    if (sequence % 1_000 == 0)
+                        progress?.Report(new OpenStreetMapImportProgress("Snapshot", $"Сохраняю объекты в локальный SQLite-снимок: {sequence:N0}.", sequence, null, "features"));
                 }
 
                 await populate(AddFeatureAsync, cancellationToken);
@@ -122,6 +124,7 @@ public sealed class OpenStreetMapFeatureSnapshotStore
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report(new OpenStreetMapImportProgress("SnapshotPromoting", $"Снимок готов: {new FileInfo(temporaryPath).Length:N0} байт. Публикую его локально..."));
             File.Move(temporaryPath, destinationPath, true);
         }
         finally

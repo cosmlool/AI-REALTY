@@ -22,13 +22,15 @@ public sealed class OpenStreetMapPbfDownloader
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AI-REALTY", "OpenStreetMap");
     }
 
-    public async Task<OpenStreetMapPbfDownloadResult> EnsureLatestAsync(CancellationToken cancellationToken)
+    public async Task<OpenStreetMapPbfDownloadResult> EnsureLatestAsync(
+        CancellationToken cancellationToken, IProgress<OpenStreetMapImportProgress>? progress = null)
     {
         await DownloadLock.WaitAsync(cancellationToken);
         try
         {
             Directory.CreateDirectory(_storageDirectory);
             var targetPath = Path.Combine(_storageDirectory, "central-fed-district-latest.osm.pbf");
+            progress?.Report(new OpenStreetMapImportProgress("Checking", "Проверяю актуальность региональной выгрузки OpenStreetMap..."));
             var checksumText = await _httpClient.GetStringAsync(ChecksumUrl, cancellationToken);
             var expectedMd5 = ParseChecksum(checksumText);
 
@@ -38,6 +40,7 @@ public sealed class OpenStreetMapPbfDownloader
                 if (string.Equals(existingMd5, expectedMd5, StringComparison.OrdinalIgnoreCase))
                 {
                     var existingInfo = new FileInfo(targetPath);
+                    progress?.Report(new OpenStreetMapImportProgress("DownloadComplete", "Актуальная PBF-выгрузка уже есть на диске.", existingInfo.Length, existingInfo.Length, "bytes"));
                     return new OpenStreetMapPbfDownloadResult(targetPath, existingInfo.Length, existingMd5, false);
                 }
             }
@@ -45,6 +48,7 @@ public sealed class OpenStreetMapPbfDownloader
             var temporaryPath = targetPath + ".download";
             try
             {
+                progress?.Report(new OpenStreetMapImportProgress("Downloading", "Загружаю региональную PBF-выгрузку...", 0, null, "bytes"));
                 using var response = await _httpClient.GetAsync(PbfUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 response.EnsureSuccessStatusCode();
                 if (response.Content.Headers.ContentLength is > MaximumFileSizeBytes)
@@ -54,7 +58,18 @@ public sealed class OpenStreetMapPbfDownloader
                 await using (var destination = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None,
                     1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
                 {
-                    await source.CopyToAsync(destination, 1024 * 1024, cancellationToken);
+                    var buffer = new byte[1024 * 1024];
+                    long copied = 0;
+                    while (true)
+                    {
+                        var read = await source.ReadAsync(buffer, cancellationToken);
+                        if (read == 0) break;
+                        await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                        copied += read;
+                        progress?.Report(new OpenStreetMapImportProgress(
+                            "Downloading", "Загружаю региональную PBF-выгрузку...", copied,
+                            response.Content.Headers.ContentLength, "bytes"));
+                    }
                     await destination.FlushAsync(cancellationToken);
                 }
 
@@ -66,7 +81,9 @@ public sealed class OpenStreetMapPbfDownloader
                 if (!string.Equals(actualMd5, expectedMd5, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("The OpenStreetMap extract checksum does not match Geofabrik's MD5 file.");
 
+                progress?.Report(new OpenStreetMapImportProgress("Verifying", "Проверяю контрольную сумму загруженного файла..."));
                 File.Move(temporaryPath, targetPath, true);
+                progress?.Report(new OpenStreetMapImportProgress("DownloadComplete", "PBF-выгрузка загружена и проверена.", downloadedInfo.Length, downloadedInfo.Length, "bytes"));
                 return new OpenStreetMapPbfDownloadResult(targetPath, downloadedInfo.Length, actualMd5, true);
             }
             finally

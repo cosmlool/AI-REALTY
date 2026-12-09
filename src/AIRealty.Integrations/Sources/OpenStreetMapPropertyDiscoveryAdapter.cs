@@ -17,6 +17,8 @@ public sealed class OpenStreetMapPropertyDiscoveryAdapter(
     private string? _loadedMd5;
     private int _featureCount;
 
+    public event Action<OpenStreetMapImportProgress>? ProgressChanged;
+
     public string Key => "openstreetmap-central-fed-district";
     public string DisplayName => "OpenStreetMap — коммерческие объекты Москвы и Московской области";
 
@@ -50,6 +52,8 @@ public sealed class OpenStreetMapPropertyDiscoveryAdapter(
         return new DiscoveryPage<PropertyDiscoveryRecord>(records, page.NextCursor, page.HasMore, []);
     }
 
+    private void ReportProgress(OpenStreetMapImportProgress progress) => ProgressChanged?.Invoke(progress);
+
     private async Task EnsureSnapshotLoadedAsync(CancellationToken cancellationToken)
     {
         if (_snapshotPath is not null)
@@ -61,7 +65,9 @@ public sealed class OpenStreetMapPropertyDiscoveryAdapter(
             if (_snapshotPath is not null)
                 return;
 
-            var download = await downloader.EnsureLatestAsync(cancellationToken);
+            var progress = new Progress<OpenStreetMapImportProgress>(ReportProgress);
+            ReportProgress(new OpenStreetMapImportProgress("Starting", "Подготавливаю импорт OpenStreetMap..."));
+            var download = await downloader.EnsureLatestAsync(cancellationToken, progress);
             var directory = Path.GetDirectoryName(download.FilePath)
                 ?? throw new InvalidOperationException("The OpenStreetMap download directory is unavailable.");
             var snapshotPath = Path.Combine(directory, $"features-{download.Md5}.sqlite");
@@ -73,6 +79,7 @@ public sealed class OpenStreetMapPropertyDiscoveryAdapter(
                     _featureCount = await snapshotStore.GetFeatureCountAsync(snapshotPath, download.Md5, cancellationToken);
                     _snapshotPath = snapshotPath;
                     _loadedMd5 = download.Md5;
+                    ReportProgress(new OpenStreetMapImportProgress("Ready", $"Использую готовый локальный снимок: {_featureCount:N0} объектов.", _featureCount, _featureCount, "features"));
                     return;
                 }
                 catch (Microsoft.Data.Sqlite.SqliteException)
@@ -86,16 +93,18 @@ public sealed class OpenStreetMapPropertyDiscoveryAdapter(
             }
 
             var workingDirectory = Path.Combine(directory, "scan-work");
+            ReportProgress(new OpenStreetMapImportProgress("Scanning", "Формирую проверенный снимок объектов. Это может занять время..."));
             await snapshotStore.BuildAsync(
                 snapshotPath,
                 download.Md5,
                 (onFeature, ct) => scanner.ScanAsync(
-                    download.FilePath, workingDirectory, DateTimeOffset.UtcNow, onFeature, ct),
-                cancellationToken);
+                    download.FilePath, workingDirectory, DateTimeOffset.UtcNow, onFeature, ct, progress),
+                cancellationToken, progress);
 
             _featureCount = await snapshotStore.GetFeatureCountAsync(snapshotPath, download.Md5, cancellationToken);
             _snapshotPath = snapshotPath;
             _loadedMd5 = download.Md5;
+            ReportProgress(new OpenStreetMapImportProgress("Ready", $"Локальный снимок готов: {_featureCount:N0} объектов.", _featureCount, _featureCount, "features"));
         }
         finally
         {

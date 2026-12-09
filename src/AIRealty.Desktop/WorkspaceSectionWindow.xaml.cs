@@ -5,6 +5,7 @@ using AIRealty.Application.Abstractions;
 using AIRealty.Application.Contracts;
 using AIRealty.Application.Services;
 using AIRealty.Domain.Entities;
+using AIRealty.Integrations.Sources;
 using Microsoft.EntityFrameworkCore;
 
 namespace AIRealty.Desktop;
@@ -16,6 +17,8 @@ public partial class WorkspaceSectionWindow : Window
     private readonly IDealRequestWorkspaceService _workspaceService;
     private readonly IPropertyRecordDetailsService _detailsService;
     private readonly IPropertyDiscoveryService _propertyDiscoveryService;
+    private readonly OpenStreetMapPropertyDiscoveryAdapter _openStreetMapAdapter;
+    private CancellationTokenSource? _openStreetMapImportCancellation;
 
     private IReadOnlyList<MapPoint> _mapPoints = Array.Empty<MapPoint>();
 
@@ -26,13 +29,15 @@ public partial class WorkspaceSectionWindow : Window
         IUnifiedPropertySearchService searchService,
         IDealRequestWorkspaceService workspaceService,
         IPropertyRecordDetailsService detailsService,
-        IPropertyDiscoveryService propertyDiscoveryService)
+        IPropertyDiscoveryService propertyDiscoveryService,
+        OpenStreetMapPropertyDiscoveryAdapter openStreetMapAdapter)
     {
         _db = db;
         _searchService = searchService;
         _workspaceService = workspaceService;
         _detailsService = detailsService;
         _propertyDiscoveryService = propertyDiscoveryService;
+        _openStreetMapAdapter = openStreetMapAdapter;
         InitializeComponent();
     }
 
@@ -50,6 +55,8 @@ public partial class WorkspaceSectionWindow : Window
         OpenDetailsButton.Visibility = Visibility.Collapsed;
         OpenInteractiveMapButton.Visibility = Visibility.Collapsed;
         ImportOpenStreetMapButton.Visibility = Visibility.Collapsed;
+        CancelOpenStreetMapImportButton.Visibility = Visibility.Collapsed;
+        OpenStreetMapImportProgressBar.Visibility = Visibility.Collapsed;
 
         try
         {
@@ -148,12 +155,33 @@ public partial class WorkspaceSectionWindow : Window
 
     private async void ImportOpenStreetMapButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_openStreetMapImportCancellation is not null)
+            return;
+
+        var cancellation = new CancellationTokenSource();
+        _openStreetMapImportCancellation = cancellation;
+        _openStreetMapAdapter.ProgressChanged += OpenStreetMapAdapter_ProgressChanged;
         ImportOpenStreetMapButton.IsEnabled = false;
         RefreshButton.IsEnabled = false;
+        CancelOpenStreetMapImportButton.Visibility = Visibility.Visible;
+        CancelOpenStreetMapImportButton.IsEnabled = true;
+        OpenStreetMapImportProgressBar.Visibility = Visibility.Visible;
+        OpenStreetMapImportProgressBar.IsIndeterminate = true;
+        OpenStreetMapImportProgressBar.Value = 0;
+
+        var totalReceived = 0;
+        var totalCreated = 0;
+        var totalUpdated = 0;
+        var totalUnchanged = 0;
+        var pageCount = 0;
+        var cancelled = false;
+        var failed = false;
+        string? failureMessage = null;
+
         try
         {
             const string sourceCode = "openstreetmap-central-fed-district";
-            var source = await _db.Sources.SingleOrDefaultAsync(x => x.Code == sourceCode);
+            var source = await _db.Sources.SingleOrDefaultAsync(x => x.Code == sourceCode, cancellation.Token);
             if (source is null)
             {
                 var now = DateTimeOffset.UtcNow;
@@ -169,32 +197,25 @@ public partial class WorkspaceSectionWindow : Window
                     UpdatedUtc = now
                 };
                 _db.Sources.Add(source);
-                await _db.SaveChangesAsync();
+                await _db.SaveChangesAsync(cancellation.Token);
             }
 
-            var totalReceived = 0;
-            var totalCreated = 0;
-            var totalUpdated = 0;
-            var totalUnchanged = 0;
-            var pageCount = 0;
             var hasMore = true;
-            var failed = false;
-            string? failureMessage = null;
             while (hasMore && pageCount < 1000)
             {
+                cancellation.Token.ThrowIfCancellationRequested();
                 SectionStatusTextBlock.Text = pageCount == 0
-                    ? "Загрузка и проверка регионального PBF. Первый запуск может занять продолжительное время..."
-                    : $"Импорт OpenStreetMap: обработано страниц {pageCount}, записей получено {totalReceived}.";
-                var result = await _propertyDiscoveryService.DiscoverAsync(source.Id, null, CancellationToken.None);
+                    ? "Подготовка PBF и регионального SQLite-снимка..."
+                    : $"Сохранение в общей базе: страниц {pageCount}, записей получено {totalReceived:N0}.";
+                var result = await _propertyDiscoveryService.DiscoverAsync(source.Id, null, cancellation.Token);
                 if (result.Status is not ("Completed" or "CompletedWithWarnings"))
                 {
                     failed = true;
                     hasMore = false;
                     failureMessage = await _db.CollectionRuns.AsNoTracking()
-                        .Where(x => x.SourceId == source.Id)
-                        .OrderByDescending(x => x.Id)
+                        .Where(x => x.Id == result.CollectionRunId)
                         .Select(x => x.ErrorSummary)
-                        .FirstOrDefaultAsync();
+                        .FirstOrDefaultAsync(CancellationToken.None);
                     break;
                 }
 
@@ -204,19 +225,24 @@ public partial class WorkspaceSectionWindow : Window
                 totalUnchanged += result.ItemsUnchanged;
                 hasMore = result.HasMore;
                 pageCount++;
+                SectionStatusTextBlock.Text =
+                    $"Сохранение в AI-REALTY: страниц {pageCount}; получено {totalReceived:N0}; создано {totalCreated:N0}; обновлено {totalUpdated:N0}.";
             }
 
             await LoadDirectSearchAsync();
             if (failed)
-            {
-                SectionStatusTextBlock.Text = $"Импорт OpenStreetMap не завершён. {failureMessage ?? "Причина записана в журнал запуска источника."} Уже сохранённые предыдущие страницы не удалены.";
-            }
+                SectionStatusTextBlock.Text = $"Импорт завершился ошибкой. {failureMessage ?? "Подробности записаны в журнал запуска источника."} Ранее успешно сохранённые страницы сохранены.";
+            else if (hasMore)
+                SectionStatusTextBlock.Text = $"Импорт остановлен после {pageCount} страниц. Получено: {totalReceived:N0}; создано: {totalCreated:N0}; обновлено: {totalUpdated:N0}; без изменений: {totalUnchanged:N0}. Повторный запуск продолжит с курсора.";
             else
-            {
-                SectionStatusTextBlock.Text = hasMore
-                    ? $"Импорт приостановлен после {pageCount} страниц. Получено: {totalReceived}; создано: {totalCreated}; обновлено: {totalUpdated}; без изменений: {totalUnchanged}. Нажмите импорт ещё раз для продолжения."
-                    : $"Импорт OpenStreetMap завершён. Получено: {totalReceived}; создано: {totalCreated}; обновлено: {totalUpdated}; без изменений: {totalUnchanged}. Данные — географические зацепки по ODbL, не подтверждение собственности или доступности.";
-            }
+                SectionStatusTextBlock.Text = $"Импорт OpenStreetMap завершён. Получено: {totalReceived:N0}; создано: {totalCreated:N0}; обновлено: {totalUpdated:N0}; без изменений: {totalUnchanged:N0}. Географические зацепки ODbL не подтверждают собственность или доступность.";
+        }
+        catch (OperationCanceledException)
+        {
+            cancelled = true;
+            await LoadDirectSearchAsync();
+            SectionStatusTextBlock.Text =
+                $"Импорт отменён. Уже сохранённые страницы оставлены в базе; текущая незавершённая страница откатана. Получено: {totalReceived:N0}; создано: {totalCreated:N0}; обновлено: {totalUpdated:N0}. Повторный запуск продолжит с последнего сохранённого курсора.";
         }
         catch (Exception exception)
         {
@@ -226,9 +252,44 @@ public partial class WorkspaceSectionWindow : Window
         }
         finally
         {
+            _openStreetMapAdapter.ProgressChanged -= OpenStreetMapAdapter_ProgressChanged;
+            _openStreetMapImportCancellation = null;
+            cancellation.Dispose();
             ImportOpenStreetMapButton.IsEnabled = true;
             RefreshButton.IsEnabled = true;
+            CancelOpenStreetMapImportButton.Visibility = Visibility.Collapsed;
+            OpenStreetMapImportProgressBar.Visibility = Visibility.Collapsed;
+            if (cancelled)
+                OpenStreetMapImportProgressBar.Value = 0;
         }
+    }
+
+    private void CancelOpenStreetMapImportButton_Click(object sender, RoutedEventArgs e)
+    {
+        CancelOpenStreetMapImportButton.IsEnabled = false;
+        SectionStatusTextBlock.Text = "Отправляю запрос на отмену. Текущая операция завершится безопасно...";
+        _openStreetMapImportCancellation?.Cancel();
+    }
+
+    private void OpenStreetMapAdapter_ProgressChanged(OpenStreetMapImportProgress progress)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_openStreetMapImportCancellation is null)
+                return;
+
+            SectionStatusTextBlock.Text = progress.Message;
+            if (progress.Phase == "Downloading" && progress.Total is > 0 && progress.Completed.HasValue)
+            {
+                OpenStreetMapImportProgressBar.IsIndeterminate = false;
+                OpenStreetMapImportProgressBar.Value =
+                    Math.Clamp(progress.Completed.Value * 100d / progress.Total.Value, 0, 100);
+            }
+            else
+            {
+                OpenStreetMapImportProgressBar.IsIndeterminate = true;
+            }
+        }));
     }
 
     private async Task LoadOwnersAsync()

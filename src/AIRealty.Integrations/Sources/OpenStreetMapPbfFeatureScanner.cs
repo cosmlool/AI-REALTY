@@ -22,7 +22,8 @@ public sealed class OpenStreetMapPbfFeatureScanner
 
     public async Task<OpenStreetMapScanResult> ScanAsync(
         string pbfPath, string workingDirectory, DateTimeOffset snapshotUtc,
-        Func<OpenStreetMapFeature, CancellationToken, Task> onFeature, CancellationToken cancellationToken)
+        Func<OpenStreetMapFeature, CancellationToken, Task> onFeature, CancellationToken cancellationToken,
+        IProgress<OpenStreetMapImportProgress>? progress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pbfPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(workingDirectory);
@@ -45,6 +46,7 @@ public sealed class OpenStreetMapPbfFeatureScanner
             await CreateStagingSchemaAsync(connection, cancellationToken);
 
             // Pass 1: index node coordinates and collect only the two target admin_level=4 relations.
+            progress?.Report(new OpenStreetMapImportProgress("Indexing", "Читаю PBF: индексирую координаты и ищу границы Москвы и Московской области..."));
             using (var file = OpenPbf(pbfPath))
             using (var source = new PBFOsmStreamSource(file))
             using (var transaction = connection.BeginTransaction())
@@ -56,6 +58,8 @@ public sealed class OpenStreetMapPbfFeatureScanner
                     {
                         await InsertNodeAsync(connection, transaction, node, cancellationToken);
                         indexedNodes++;
+                        if (indexedNodes % 100_000 == 0)
+                            progress?.Report(new OpenStreetMapImportProgress("Indexing", $"Проиндексировано узлов: {indexedNodes:N0}.", indexedNodes, null, "nodes"));
                     }
                     else if (geo is Relation relation && relation.Id is not null)
                     {
@@ -72,6 +76,7 @@ public sealed class OpenStreetMapPbfFeatureScanner
             var boundaryWayReferences = await LoadBoundaryWayReferencesAsync(connection, cancellationToken);
 
             // Pass 2: retain ways belonging to target boundary relations and stage candidate features on disk.
+            progress?.Report(new OpenStreetMapImportProgress("Staging", "Второй проход PBF: собираю контуры границ и коммерческие объекты..."));
             using (var file = OpenPbf(pbfPath))
             using (var source = new PBFOsmStreamSource(file))
             using (var transaction = connection.BeginTransaction())
@@ -107,6 +112,7 @@ public sealed class OpenStreetMapPbfFeatureScanner
             }
 
             // No feature is emitted until both administrative geometries have been resolved and validated.
+            progress?.Report(new OpenStreetMapImportProgress("Filtering", "Проверяю точное попадание объектов в административные полигоны..."));
             var boundaries = await BuildAdministrativeBoundariesAsync(connection, cancellationToken);
             using (var command = connection.CreateCommand())
             {
@@ -131,10 +137,13 @@ public sealed class OpenStreetMapPbfFeatureScanner
                             DateTimeStyles.RoundtripKind));
                     await onFeature(feature, cancellationToken);
                     emitted++;
+                    if (emitted % 1_000 == 0)
+                        progress?.Report(new OpenStreetMapImportProgress("Filtering", $"В границах Москвы и области найдено объектов: {emitted:N0}.", emitted, null, "features"));
                 }
             }
 
             await connection.CloseAsync();
+            progress?.Report(new OpenStreetMapImportProgress("ScanComplete", $"Сканирование завершено. Найдено объектов: {emitted:N0}.", emitted, emitted, "features"));
             return new OpenStreetMapScanResult(indexedNodes, emitted, skippedWays);
         }
         finally
