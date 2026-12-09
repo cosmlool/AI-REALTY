@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.AddSingleton(provider => new OpenStreetMapPbfDownloader(
             provider.GetRequiredService<IHttpClientFactory>().CreateClient("OpenStreetMapPbfDownloader")));
         services.AddSingleton<OpenStreetMapPbfFeatureScanner>();
+        services.AddSingleton<OpenStreetMapFeatureSnapshotStore>();
         services.AddSingleton<OpenStreetMapPropertyDiscoveryAdapter>();
         services.AddSingleton<ISourceAdapterDescriptor>(provider =>
             provider.GetRequiredService<GisTorgiPublicFeedAdapter>());
