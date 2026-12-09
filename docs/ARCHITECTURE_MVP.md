@@ -377,3 +377,8 @@ The first implementation slice adds a streaming Geofabrik PBF downloader under `
 OsmSharp 7.0.0-pre028 and Microsoft.Data.Sqlite 10.0.13 are isolated in Integrations. `OpenStreetMapPbfFeatureScanner` performs two passes: a disk-backed SQLite index of node coordinates, then extraction of commercial POI nodes and tagged commercial/office/retail/warehouse/industrial ways. Building centroids are calculated only for closed, non-degenerate polygons. The output preserves OSM type/id, source URL, tags, snapshot time and ODbL marker, but excludes contributor metadata.
 
 The scanner is not yet a registered property-discovery adapter: exact Moscow/Moscow Oblast administrative multipolygon filtering, relation assembly, bounded paging/spooling and persistence through `PropertyDiscoveryService` remain required before enabling it in the UI.
+
+
+## OSM administrative polygon geometry
+
+The integration layer now contains a ring assembler that joins fragmented OSM way segments by endpoint node IDs (including reversed segments), and a polygon model with multiple outer/inner rings and point-in-polygon checks. Open or malformed rings are not silently closed. This is only the geometry foundation: actual admin_level=4 relation extraction from the regional PBF and identification of Moscow (RU-MOW) and Moscow Oblast (RU-MOS) remain outstanding; OSM is not yet region-filtered or connected to property discovery.

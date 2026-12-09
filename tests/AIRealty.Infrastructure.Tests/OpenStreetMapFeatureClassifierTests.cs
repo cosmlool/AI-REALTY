@@ -50,3 +50,69 @@ public sealed class OpenStreetMapPolygonGeometryTests
         Assert.Null(OpenStreetMapPolygonGeometry.TryGetCentroid(new[] { (55.0, 37.0), (55.1, 37.1), (55.2, 37.2), (55.0, 37.0) }));
     }
 }
+
+
+public sealed class OpenStreetMapBoundaryRingAssemblerTests
+{
+    [Fact]
+    public void JoinsSegmentsInEitherDirectionIntoClosedRing()
+    {
+        var result = OpenStreetMapBoundaryRingAssembler.Assemble(new IReadOnlyList<long>[]
+        {
+            new long[] { 1, 2, 3 },
+            new long[] { 4, 3 },
+            new long[] { 4, 1 }
+        });
+
+        Assert.Equal(0, result.UnclosedSegments);
+        var ring = Assert.Single(result.ClosedRings);
+        Assert.Equal(new long[] { 1, 2, 3, 4, 1 }, ring);
+    }
+
+    [Fact]
+    public void DoesNotInventMissingBoundarySegments()
+    {
+        var result = OpenStreetMapBoundaryRingAssembler.Assemble(new IReadOnlyList<long>[]
+        {
+            new long[] { 1, 2, 3 },
+            new long[] { 5, 6 }
+        });
+
+        Assert.Empty(result.ClosedRings);
+        Assert.Equal(2, result.UnclosedSegments);
+    }
+}
+
+public sealed class OpenStreetMapAdministrativePolygonTests
+{
+    private static readonly IReadOnlyList<(double Latitude, double Longitude)> Outer =
+        new (double, double)[] { (55, 37), (55, 38), (56, 38), (56, 37), (55, 37) };
+    private static readonly IReadOnlyList<(double Latitude, double Longitude)> Hole =
+        new (double, double)[] { (55.2, 37.2), (55.2, 37.4), (55.4, 37.4), (55.4, 37.2), (55.2, 37.2) };
+
+    [Fact]
+    public void ContainsPointsInsideOuterRing()
+    {
+        var polygon = new OpenStreetMapAdministrativePolygon("Москва", "RU-MOW", new[] { Outer }, Array.Empty<IReadOnlyList<(double, double)>>());
+        Assert.True(polygon.Contains(55.5, 37.5));
+        Assert.False(polygon.Contains(56.5, 37.5));
+    }
+
+    [Fact]
+    public void ExcludesInnerRingsAndIncludesOuterBoundary()
+    {
+        var polygon = new OpenStreetMapAdministrativePolygon("Москва", "RU-MOW", new[] { Outer }, new[] { Hole });
+        Assert.False(polygon.Contains(55.3, 37.3));
+        Assert.True(polygon.Contains(55.0, 37.5));
+        Assert.False(polygon.Contains(double.NaN, 37.5));
+    }
+
+    [Fact]
+    public void RejectsOpenOuterRing()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new OpenStreetMapAdministrativePolygon("Москва", "RU-MOW",
+                new[] { (IReadOnlyList<(double, double)>)new (double, double)[] { (55, 37), (56, 38) } },
+                Array.Empty<IReadOnlyList<(double, double)>>()));
+    }
+}
