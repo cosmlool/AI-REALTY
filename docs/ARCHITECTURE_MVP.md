@@ -426,3 +426,8 @@ The first real PBF import and Windows UI cancellation/resume smoke test remain o
 ## OSM refresh между collection runs (stage 044)
 
 A long-lived desktop process must not pin the same in-memory OSM snapshot forever. When PropertyDiscoveryService starts a new collection run (null continuation cursor), the OSM adapter clears only its in-memory snapshot path/checksum under the adapter load lock and calls the downloader again. The downloader revalidates the current Geofabrik checksum: an unchanged checksum reuses the existing checksum-addressed SQLite snapshot; a new checksum builds a separate snapshot. Requests for later pages carry a non-null cursor and continue using the same verified snapshot. Old checksum-addressed files are retained rather than deleted while prior runs may still reference them. Stage 044 code commit: 87c95921c5f54137c0b733d0af9b40735557426e; CI run 48419354542 was pending at documentation time. The real PBF relation/ring smoke test remains open.
+
+
+## OSM boundary diagnostics (stage 045)
+
+The PBF scanner writes OpenStreetMap/scan-work/boundary-diagnostics-latest.json after each scan attempt, including failures. It records selected administrative relation IDs and tag/member composition, direct outer/inner way counts, nested relation counts, staged feature counts when available, ring assembly counts, missing boundary-node coordinates, skipped ways, emitted features and the original failure message. The UI also receives concise phase messages. Diagnostics are observational only: they do not relax exact geometry validation or introduce a bounding-box fallback. Code commit b06b62461e5846cd1786e5e5259a67a8e0a4ff8a; CI pending.
