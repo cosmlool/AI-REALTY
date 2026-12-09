@@ -10,11 +10,15 @@ public static class OpenStreetMapBoundaryRingAssembler
     public static OpenStreetMapRingAssemblyResult Assemble(IEnumerable<IReadOnlyList<long>> waySegments)
     {
         ArgumentNullException.ThrowIfNull(waySegments);
-        var remaining = waySegments
-            .Where(segment => segment is not null && segment.Count >= 2 && segment[0] != segment[^1])
+        var segments = waySegments
+            .Where(segment => segment is not null && segment.Count >= 2)
             .Select(segment => segment.ToList())
             .ToList();
-        var closed = new List<IReadOnlyList<long>>();
+        var closed = segments
+            .Where(segment => segment.Count >= 4 && segment[0] == segment[^1])
+            .Cast<IReadOnlyList<long>>()
+            .ToList();
+        var remaining = segments.Where(segment => segment[0] != segment[^1]).ToList();
         var unclosed = 0;
 
         while (remaining.Count > 0)
@@ -22,7 +26,7 @@ public static class OpenStreetMapBoundaryRingAssembler
             var ring = remaining[0];
             remaining.RemoveAt(0);
             var guard = 0;
-            while (ring[0] != ring[^1] && guard++ <= waySegments.Count() + 1)
+            while (ring[0] != ring[^1] && guard++ <= segments.Count + 1)
             {
                 var tail = ring[^1];
                 var matchIndex = remaining.FindIndex(segment => segment[0] == tail || segment[^1] == tail);

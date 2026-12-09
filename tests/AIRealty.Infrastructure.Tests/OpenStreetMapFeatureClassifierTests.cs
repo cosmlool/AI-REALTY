@@ -70,6 +70,18 @@ public sealed class OpenStreetMapBoundaryRingAssemblerTests
     }
 
     [Fact]
+    public void PreservesWayThatIsAlreadyClosed()
+    {
+        var result = OpenStreetMapBoundaryRingAssembler.Assemble(new IReadOnlyList<long>[]
+        {
+            new long[] { 1, 2, 3, 4, 1 }
+        });
+
+        Assert.Equal(0, result.UnclosedSegments);
+        Assert.Single(result.ClosedRings);
+    }
+
+    [Fact]
     public void DoesNotInventMissingBoundarySegments()
     {
         var result = OpenStreetMapBoundaryRingAssembler.Assemble(new IReadOnlyList<long>[]
