@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using OsmSharp;
@@ -11,7 +12,10 @@ public sealed record OpenStreetMapFeature(
 
 public sealed record OpenStreetMapScanResult(long NodesIndexed, int FeaturesEmitted, int WaysSkippedWithoutGeometry);
 
-/// <summary>Two-pass PBF scanner. Node coordinates are indexed on disk; contributor metadata is not copied.</summary>
+/// <summary>
+/// Disk-backed multi-pass PBF scanner. It resolves Moscow and Moscow Oblast administrative
+/// relations before emitting any commercial feature; contributor metadata is never copied.
+/// </summary>
 public sealed class OpenStreetMapPbfFeatureScanner
 {
     private readonly OpenStreetMapFeatureClassifier _classifier = new();
@@ -27,8 +31,8 @@ public sealed class OpenStreetMapPbfFeatureScanner
         Directory.CreateDirectory(workingDirectory);
         var indexPath = Path.Combine(workingDirectory, $"osm-node-index-{Guid.NewGuid():N}.sqlite");
         long indexedNodes = 0;
-        var emitted = 0;
         var skippedWays = 0;
+        var emitted = 0;
 
         try
         {
@@ -38,46 +42,37 @@ public sealed class OpenStreetMapPbfFeatureScanner
             }.ToString();
             await using var connection = new SqliteConnection(connectionString);
             await connection.OpenAsync(cancellationToken);
-            await using (var setup = connection.CreateCommand())
-            {
-                setup.CommandText = """
-                    PRAGMA journal_mode=OFF;
-                    PRAGMA synchronous=OFF;
-                    PRAGMA temp_store=FILE;
-                    CREATE TABLE nodes(id INTEGER PRIMARY KEY, latitude REAL NOT NULL, longitude REAL NOT NULL);
-                    """;
-                await setup.ExecuteNonQueryAsync(cancellationToken);
-            }
+            await CreateStagingSchemaAsync(connection, cancellationToken);
 
-            // Pass one: stream all node coordinates to a temporary on-disk index.
-            using (var file = new FileStream(pbfPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan))
+            // Pass 1: index node coordinates and collect only the two target admin_level=4 relations.
+            using (var file = OpenPbf(pbfPath))
             using (var source = new PBFOsmStreamSource(file))
             using (var transaction = connection.BeginTransaction())
-            using (var insert = connection.CreateCommand())
             {
-                insert.Transaction = transaction;
-                insert.CommandText = "INSERT OR REPLACE INTO nodes(id, latitude, longitude) VALUES($id, $lat, $lon);";
-                var id = insert.Parameters.Add("$id", SqliteType.Integer);
-                var lat = insert.Parameters.Add("$lat", SqliteType.Real);
-                var lon = insert.Parameters.Add("$lon", SqliteType.Real);
                 foreach (var geo in source)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (geo is not Node node || node.Id is null || node.Latitude is null || node.Longitude is null) continue;
-                    id.Value = node.Id.Value; lat.Value = node.Latitude.Value; lon.Value = node.Longitude.Value;
-                    await insert.ExecuteNonQueryAsync(cancellationToken);
-                    indexedNodes++;
+                    if (geo is Node node && node.Id is not null && node.Latitude is not null && node.Longitude is not null)
+                    {
+                        await InsertNodeAsync(connection, transaction, node, cancellationToken);
+                        indexedNodes++;
+                    }
+                    else if (geo is Relation relation && relation.Id is not null)
+                    {
+                        var tags = ReadTags(relation);
+                        if (!OpenStreetMapAdministrativeRelationSelector.TryIdentify(tags, out var region))
+                            continue;
+                        await InsertAdministrativeRelationAsync(connection, transaction, relation, region, cancellationToken);
+                    }
                 }
                 transaction.Commit();
             }
 
-            // Pass two: commercial POI nodes and tagged commercial/industrial building ways.
-            using (var file = new FileStream(pbfPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan))
+            // Pass 2: retain ways belonging to target boundary relations and stage candidate features on disk.
+            using (var file = OpenPbf(pbfPath))
             using (var source = new PBFOsmStreamSource(file))
-            using (var lookup = connection.CreateCommand())
+            using (var transaction = connection.BeginTransaction())
             {
-                lookup.CommandText = "SELECT latitude, longitude FROM nodes WHERE id=$id;";
-                var id = lookup.Parameters.Add("$id", SqliteType.Integer);
                 foreach (var geo in source)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -85,30 +80,53 @@ public sealed class OpenStreetMapPbfFeatureScanner
                     {
                         var tags = ReadTags(node);
                         var type = _classifier.Classify(tags, true);
-                        if (type is null) continue;
-                        await onFeature(CreateFeature("node", node.Id.Value, tags, type,
-                            node.Latitude.Value, node.Longitude.Value, snapshotUtc), cancellationToken);
-                        emitted++;
+                        if (type is not null)
+                            await StageFeatureAsync(connection, transaction,
+                                CreateFeature("node", node.Id.Value, tags, type, node.Latitude.Value, node.Longitude.Value, snapshotUtc),
+                                cancellationToken);
                     }
                     else if (geo is Way way && way.Id is not null)
                     {
+                        await CaptureBoundaryWayAsync(connection, transaction, way, cancellationToken);
                         var tags = ReadTags(way);
                         var type = _classifier.Classify(tags, false);
                         if (type is null) continue;
-                        var coordinates = new List<(double Latitude, double Longitude)>();
-                        foreach (var nodeId in way.Nodes ?? [])
-                        {
-                            id.Value = nodeId;
-                            await using var reader = await lookup.ExecuteReaderAsync(cancellationToken);
-                            if (await reader.ReadAsync(cancellationToken))
-                                coordinates.Add((reader.GetDouble(0), reader.GetDouble(1)));
-                        }
+                        var coordinates = await ResolveWayCoordinatesAsync(connection, way.Nodes ?? [], cancellationToken);
                         var centroid = OpenStreetMapPolygonGeometry.TryGetCentroid(coordinates);
                         if (centroid is null) { skippedWays++; continue; }
-                        await onFeature(CreateFeature("way", way.Id.Value, tags, type,
-                            centroid.Value.Latitude, centroid.Value.Longitude, snapshotUtc), cancellationToken);
-                        emitted++;
+                        await StageFeatureAsync(connection, transaction,
+                            CreateFeature("way", way.Id.Value, tags, type, centroid.Value.Latitude,
+                                centroid.Value.Longitude, snapshotUtc), cancellationToken);
                     }
+                }
+                transaction.Commit();
+            }
+
+            // No feature is emitted until both administrative geometries have been resolved and validated.
+            var boundaries = await BuildAdministrativeBoundariesAsync(connection, cancellationToken);
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = """
+                    SELECT external_id, source_url, display_name, property_type, latitude_e6,
+                           longitude_e6, raw_json, observed_utc
+                    FROM staged_features ORDER BY element_type, element_id;
+                    """;
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var latitude = reader.GetInt32(4) / 1_000_000d;
+                    var longitude = reader.GetInt32(5) / 1_000_000d;
+                    if (!boundaries.Any(region => region.Contains(latitude, longitude)))
+                        continue;
+
+                    var feature = new OpenStreetMapFeature(
+                        reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+                        reader.GetInt32(4), reader.GetInt32(5), reader.GetString(6),
+                        DateTimeOffset.Parse(reader.GetString(7), CultureInfo.InvariantCulture,
+                            DateTimeStyles.RoundtripKind));
+                    await onFeature(feature, cancellationToken);
+                    emitted++;
                 }
             }
 
@@ -120,7 +138,215 @@ public sealed class OpenStreetMapPbfFeatureScanner
             SqliteConnection.ClearAllPools();
             if (File.Exists(indexPath)) File.Delete(indexPath);
             if (File.Exists(indexPath + "-journal")) File.Delete(indexPath + "-journal");
+            if (File.Exists(indexPath + "-wal")) File.Delete(indexPath + "-wal");
+            if (File.Exists(indexPath + "-shm")) File.Delete(indexPath + "-shm");
         }
+    }
+
+    private static FileStream OpenPbf(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan);
+
+    private static async Task CreateStagingSchemaAsync(SqliteConnection connection, CancellationToken ct)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            PRAGMA journal_mode=OFF;
+            PRAGMA synchronous=OFF;
+            PRAGMA temp_store=FILE;
+            CREATE TABLE nodes(id INTEGER PRIMARY KEY, latitude REAL NOT NULL, longitude REAL NOT NULL);
+            CREATE TABLE admin_relations(id INTEGER PRIMARY KEY, name TEXT NOT NULL, iso_code TEXT NOT NULL);
+            CREATE TABLE admin_members(relation_id INTEGER NOT NULL, way_id INTEGER NOT NULL, role TEXT NOT NULL,
+                PRIMARY KEY(relation_id, way_id, role));
+            CREATE INDEX ix_admin_members_way ON admin_members(way_id);
+            CREATE TABLE admin_way_nodes(relation_id INTEGER NOT NULL, way_id INTEGER NOT NULL, role TEXT NOT NULL,
+                sequence INTEGER NOT NULL, node_id INTEGER NOT NULL,
+                PRIMARY KEY(relation_id, way_id, sequence));
+            CREATE TABLE staged_features(element_type TEXT NOT NULL, element_id INTEGER NOT NULL,
+                external_id TEXT NOT NULL, source_url TEXT NOT NULL, display_name TEXT NOT NULL,
+                property_type TEXT NOT NULL, latitude_e6 INTEGER NOT NULL, longitude_e6 INTEGER NOT NULL,
+                raw_json TEXT NOT NULL, observed_utc TEXT NOT NULL,
+                PRIMARY KEY(element_type, element_id));
+            """;
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task InsertNodeAsync(SqliteConnection connection, SqliteTransaction transaction,
+        Node node, CancellationToken ct)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "INSERT OR REPLACE INTO nodes(id, latitude, longitude) VALUES($id, $lat, $lon);";
+        command.Parameters.AddWithValue("$id", node.Id!.Value);
+        command.Parameters.AddWithValue("$lat", node.Latitude!.Value);
+        command.Parameters.AddWithValue("$lon", node.Longitude!.Value);
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task InsertAdministrativeRelationAsync(SqliteConnection connection,
+        SqliteTransaction transaction, Relation relation, OpenStreetMapAdministrativeRegion region, CancellationToken ct)
+    {
+        await using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = "INSERT INTO admin_relations(id, name, iso_code) VALUES($id, $name, $iso);";
+            command.Parameters.AddWithValue("$id", relation.Id!.Value);
+            command.Parameters.AddWithValue("$name", region.Name);
+            command.Parameters.AddWithValue("$iso", region.Iso3166_2);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+
+        foreach (var member in relation.Members ?? [])
+        {
+            if (member.Type != OsmGeoType.Way) continue;
+            var role = member.Role?.Trim().ToLowerInvariant();
+            if (role is not ("outer" or "inner")) continue;
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "INSERT INTO admin_members(relation_id, way_id, role) VALUES($relation, $way, $role);";
+            command.Parameters.AddWithValue("$relation", relation.Id.Value);
+            command.Parameters.AddWithValue("$way", member.Id);
+            command.Parameters.AddWithValue("$role", role);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    private static async Task CaptureBoundaryWayAsync(SqliteConnection connection, SqliteTransaction transaction,
+        Way way, CancellationToken ct)
+    {
+        var references = new List<(long RelationId, string Role)>();
+        await using (var lookup = connection.CreateCommand())
+        {
+            lookup.Transaction = transaction;
+            lookup.CommandText = "SELECT relation_id, role FROM admin_members WHERE way_id=$way;";
+            lookup.Parameters.AddWithValue("$way", way.Id!.Value);
+            await using var reader = await lookup.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                references.Add((reader.GetInt64(0), reader.GetString(1)));
+        }
+
+        foreach (var reference in references)
+        {
+            var sequence = 0;
+            foreach (var nodeId in way.Nodes ?? [])
+            {
+                await using var insert = connection.CreateCommand();
+                insert.Transaction = transaction;
+                insert.CommandText = """
+                    INSERT INTO admin_way_nodes(relation_id, way_id, role, sequence, node_id)
+                    VALUES($relation, $way, $role, $sequence, $node);
+                    """;
+                insert.Parameters.AddWithValue("$relation", reference.RelationId);
+                insert.Parameters.AddWithValue("$way", way.Id!.Value);
+                insert.Parameters.AddWithValue("$role", reference.Role);
+                insert.Parameters.AddWithValue("$sequence", sequence++);
+                insert.Parameters.AddWithValue("$node", nodeId);
+                await insert.ExecuteNonQueryAsync(ct);
+            }
+        }
+    }
+
+    private static async Task StageFeatureAsync(SqliteConnection connection, SqliteTransaction transaction,
+        OpenStreetMapFeature feature, CancellationToken ct)
+    {
+        var separator = feature.ExternalRecordId.IndexOf('/');
+        var elementType = separator < 0 ? "unknown" : feature.ExternalRecordId[..separator];
+        var elementId = separator < 0 ? 0L : long.Parse(feature.ExternalRecordId[(separator + 1)..], CultureInfo.InvariantCulture);
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT OR REPLACE INTO staged_features(element_type, element_id, external_id, source_url,
+                display_name, property_type, latitude_e6, longitude_e6, raw_json, observed_utc)
+            VALUES($type, $id, $external, $url, $name, $property, $lat, $lon, $raw, $observed);
+            """;
+        command.Parameters.AddWithValue("$type", elementType);
+        command.Parameters.AddWithValue("$id", elementId);
+        command.Parameters.AddWithValue("$external", feature.ExternalRecordId);
+        command.Parameters.AddWithValue("$url", feature.SourceUrl);
+        command.Parameters.AddWithValue("$name", feature.DisplayName);
+        command.Parameters.AddWithValue("$property", feature.PropertyType);
+        command.Parameters.AddWithValue("$lat", feature.LatitudeE6);
+        command.Parameters.AddWithValue("$lon", feature.LongitudeE6);
+        command.Parameters.AddWithValue("$raw", feature.RawJson);
+        command.Parameters.AddWithValue("$observed", feature.ObservedAtUtc.ToString("O", CultureInfo.InvariantCulture));
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task<List<(double Latitude, double Longitude)>> ResolveWayCoordinatesAsync(
+        SqliteConnection connection, IReadOnlyList<long> nodeIds, CancellationToken ct)
+    {
+        var points = new List<(double Latitude, double Longitude)>(nodeIds.Count);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT latitude, longitude FROM nodes WHERE id=$id;";
+        var id = command.Parameters.Add("$id", SqliteType.Integer);
+        foreach (var nodeId in nodeIds)
+        {
+            id.Value = nodeId;
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+                points.Add((reader.GetDouble(0), reader.GetDouble(1)));
+        }
+        return points;
+    }
+
+    private static async Task<IReadOnlyList<OpenStreetMapAdministrativePolygon>> BuildAdministrativeBoundariesAsync(
+        SqliteConnection connection, CancellationToken ct)
+    {
+        var relations = new List<(long Id, string Name, string Iso)>();
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT id, name, iso_code FROM admin_relations ORDER BY iso_code, id;";
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+                relations.Add((reader.GetInt64(0), reader.GetString(1), reader.GetString(2)));
+        }
+
+        var expected = new[] { "RU-MOW", "RU-MOS" };
+        foreach (var code in expected)
+            if (relations.Count(x => x.Iso == code) != 1)
+                throw new InvalidDataException($"Expected exactly one OpenStreetMap administrative relation for {code}; found {relations.Count(x => x.Iso == code)}.");
+        if (relations.Any(x => !expected.Contains(x.Iso, StringComparer.Ordinal)))
+            throw new InvalidDataException("Unexpected administrative relation was selected for the Moscow regional import.");
+
+        var polygons = new List<OpenStreetMapAdministrativePolygon>(2);
+        foreach (var relation in relations)
+        {
+            var ways = new Dictionary<(string Role, long WayId), List<long>>();
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = """
+                    SELECT way_id, role, node_id FROM admin_way_nodes
+                    WHERE relation_id=$relation ORDER BY way_id, sequence;
+                    """;
+                command.Parameters.AddWithValue("$relation", relation.Id);
+                await using var reader = await command.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct))
+                {
+                    var key = (reader.GetString(1), reader.GetInt64(0));
+                    if (!ways.TryGetValue(key, out var nodes))
+                        ways[key] = nodes = [];
+                    nodes.Add(reader.GetInt64(2));
+                }
+            }
+
+            var outerIds = ways.Where(x => x.Key.Role == "outer").Select(x => (IReadOnlyList<long>)x.Value).ToArray();
+            var innerIds = ways.Where(x => x.Key.Role == "inner").Select(x => (IReadOnlyList<long>)x.Value).ToArray();
+            var outer = OpenStreetMapBoundaryRingAssembler.Assemble(outerIds);
+            var inner = OpenStreetMapBoundaryRingAssembler.Assemble(innerIds);
+            if (outer.UnclosedSegments != 0 || inner.UnclosedSegments != 0 || outer.ClosedRings.Count == 0)
+                throw new InvalidDataException($"Administrative relation {relation.Iso} has incomplete or invalid boundary rings.");
+
+            var outerCoordinates = new List<IReadOnlyList<(double Latitude, double Longitude)>>();
+            var innerCoordinates = new List<IReadOnlyList<(double Latitude, double Longitude)>>();
+            foreach (var ring in outer.ClosedRings)
+                outerCoordinates.Add(await ResolveWayCoordinatesAsync(connection, ring, ct));
+            foreach (var ring in inner.ClosedRings)
+                innerCoordinates.Add(await ResolveWayCoordinatesAsync(connection, ring, ct));
+
+            polygons.Add(new OpenStreetMapAdministrativePolygon(relation.Name, relation.Iso,
+                outerCoordinates, innerCoordinates));
+        }
+
+        return polygons;
     }
 
     private static Dictionary<string, string> ReadTags(OsmGeo geo)
@@ -147,6 +373,50 @@ public sealed class OpenStreetMapPbfFeatureScanner
             checked((int)Math.Round(longitude * 1_000_000, MidpointRounding.AwayFromZero)),
             payload, snapshotUtc.ToUniversalTime());
     }
+
+    private static string? Get(IReadOnlyDictionary<string, string> tags, string key) =>
+        tags.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
+}
+
+public sealed record OpenStreetMapAdministrativeRegion(string Name, string Iso3166_2);
+
+public static class OpenStreetMapAdministrativeRelationSelector
+{
+    public static bool TryIdentify(
+        IReadOnlyDictionary<string, string> tags,
+        out OpenStreetMapAdministrativeRegion region)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        region = null!;
+        if (!EqualsTag(tags, "boundary", "administrative") || !EqualsTag(tags, "admin_level", "4"))
+            return false;
+
+        var iso = Get(tags, "ISO3166-2") ?? Get(tags, "ISO3166-2:RU");
+        var nameRu = Get(tags, "name:ru");
+        var name = Get(tags, "name");
+        var identified = iso?.ToUpperInvariant() switch
+        {
+            "RU-MOW" => ("RU-MOW", "Москва"),
+            "RU-MOS" => ("RU-MOS", "Московская область"),
+            _ => IdentifyByName(nameRu) ?? IdentifyByName(name)
+        };
+        if (identified is null) return false;
+        region = new OpenStreetMapAdministrativeRegion(nameRu ?? name ?? identified.Value.Item2,
+            identified.Value.Item1);
+        return true;
+    }
+
+    private static (string, string)? IdentifyByName(string? value) =>
+        value?.Trim().ToLowerInvariant() switch
+        {
+            "москва" or "moscow" => ("RU-MOW", "Москва"),
+            "московская область" or "moscow oblast" or "moscow region" or "moskovskaya oblast" =>
+                ("RU-MOS", "Московская область"),
+            _ => null
+        };
+
+    private static bool EqualsTag(IReadOnlyDictionary<string, string> tags, string key, string expected) =>
+        string.Equals(Get(tags, key), expected, StringComparison.OrdinalIgnoreCase);
 
     private static string? Get(IReadOnlyDictionary<string, string> tags, string key) =>
         tags.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
