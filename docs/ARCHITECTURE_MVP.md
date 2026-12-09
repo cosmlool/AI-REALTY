@@ -389,3 +389,12 @@ The integration layer now contains a ring assembler that joins fragmented OSM wa
 The PBF scanner now collects target level-4 administrative relations for Moscow (RU-MOW) and Moscow Oblast (RU-MOS), stages boundary way node references and commercial candidates in temporary SQLite, assembles outer/inner rings, validates both polygons, and only then emits candidates whose coordinates fall inside either exact polygon. It does not fall back to a bounding box. Direct way members are supported; nested relation members and end-to-end PropertyDiscoveryService/UI wiring remain outstanding.
 
 The boundary-way membership index is loaded once from SQLite before the ways pass, avoiding a per-way database lookup across the entire regional extract.
+
+
+## OpenStreetMap property discovery adapter (stage 041)
+
+The regional PBF scanner is now exposed through the common `IPropertyDiscoveryAdapter` contract. The adapter maps OSM features to `PropertyDiscoveryRecord` pages (maximum 100) and uses the PBF checksum plus offset as a continuation cursor. The existing `PropertyDiscoveryService` remains responsible for source leases, collection runs, transactional persistence, content hashes and `PropertyLead` upserts.
+
+Import is user-triggered from the Direct Search workspace. The OSM source row is created on first use; the large PBF is not downloaded at application startup. The verified PBF feature snapshot is cached for the process lifetime so page requests do not repeatedly hash the large file. No separate property database or owner-verification shortcut is introduced. OSM records remain geographic leads only, with original element URL and ODbL/raw-tag provenance; contributor personal metadata is excluded.
+
+Stage 041 code commits: `c0c4f94a645ad9db3a6c3c680da64ef58f1c5787`, `ac761821bf29f48c29dfabcc83982a1e3ab959f7`. Windows CI is pending for both at the time of this entry. The actual regional PBF has not yet been imported on the user's Windows machine, so boundary relation completeness and real-world feature counts remain unverified.
