@@ -183,3 +183,24 @@ public sealed class OpenStreetMapAdministrativeRelationSelectorTests
         Assert.False(OpenStreetMapAdministrativeRelationSelector.TryIdentify(tags, out _));
     }
 }
+
+
+public sealed class OpenStreetMapNestedRelationRoleResolverTests
+{
+    [Theory]
+    [InlineData("", "outer", true, "outer")]
+    [InlineData("", "inner", true, "inner")]
+    [InlineData("outer", "", true, "outer")]
+    [InlineData("inner", "", true, "inner")]
+    [InlineData("outer", "inner", true, "inner")]
+    [InlineData("inner", "outer", true, "outer")]
+    [InlineData("", "subarea", false, "")]
+    [InlineData("", "", false, "")]
+    public void ResolvesNestedOuterAndInnerRoles(
+        string inherited, string member, bool expected, string expectedRole)
+    {
+        var result = OpenStreetMapNestedRelationRoleResolver.TryResolve(inherited, member, out var role);
+        Assert.Equal(expected, result);
+        Assert.Equal(expectedRole, role);
+    }
+}
