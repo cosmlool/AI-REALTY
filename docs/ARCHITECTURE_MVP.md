@@ -431,3 +431,8 @@ A long-lived desktop process must not pin the same in-memory OSM snapshot foreve
 ## OSM boundary diagnostics (stage 045)
 
 The PBF scanner writes OpenStreetMap/scan-work/boundary-diagnostics-latest.json after each scan attempt, including failures. It records selected administrative relation IDs and tag/member composition, direct outer/inner way counts, nested relation counts, staged feature counts when available, ring assembly counts, missing boundary-node coordinates, skipped ways, emitted features and the original failure message. The UI also receives concise phase messages. Diagnostics are observational only: they do not relax exact geometry validation or introduce a bounding-box fallback. Code commit b06b62461e5846cd1786e5e5259a67a8e0a4ff8a; CI pending.
+
+
+## OSM nested administrative relations (stage 046)
+
+The scanner now stores relation-member edges in its disk-backed SQLite staging database and expands nested relation members from the selected Moscow/Moscow Oblast root relations before collecting boundary ways. Outer/inner roles are inherited through nested relation edges; an explicit child outer/inner role overrides the inherited role. Non-boundary roles such as subarea are ignored unless they inherit an outer/inner role. Traversal uses a branch path for cycle prevention and a visited set keyed by relation ID and effective role. Boundary way rows are inserted idempotently. Unit tests cover role inheritance, child override and ignored non-boundary roles. This does not yet prove compatibility with the current real Geofabrik extract; a full real-PBF smoke test remains mandatory. Stage 045 diagnostics code passed run 48420479984. Stage 046 CI pending.
