@@ -94,4 +94,37 @@ public sealed class OpenStreetMapFeatureSnapshotStoreTests
                 Directory.Delete(directory, true);
         }
     }
+
+    [Fact]
+    public async Task CancellationDuringPopulationRemovesPartialSnapshot()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "AI-REALTY-OSM-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "snapshot.sqlite");
+        var store = new OpenStreetMapFeatureSnapshotStore();
+        using var cancellation = new CancellationTokenSource();
+
+        try
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                store.BuildAsync(path, "checksum", async (add, ct) =>
+                {
+                    var feature = new OpenStreetMapFeature(
+                        "node/1", "https://www.openstreetmap.org/node/1", "Объект", "Офисное здание",
+                        55_000_000, 37_000_000, "{\"id\":1}", DateTimeOffset.UtcNow);
+                    await add(feature, ct);
+                    cancellation.Cancel();
+                    ct.ThrowIfCancellationRequested();
+                }, cancellation.Token));
+
+            Assert.False(File.Exists(path));
+            Assert.Empty(Directory.GetFiles(directory, "*.building"));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
+    }
+
 }
