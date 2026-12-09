@@ -178,6 +178,7 @@ public partial class WorkspaceSectionWindow : Window
             var totalUnchanged = 0;
             var pageCount = 0;
             var hasMore = true;
+            var failed = false;
             while (hasMore && pageCount < 1000)
             {
                 SectionStatusTextBlock.Text = pageCount == 0
@@ -186,6 +187,8 @@ public partial class WorkspaceSectionWindow : Window
                 var result = await _propertyDiscoveryService.DiscoverAsync(source.Id, null, CancellationToken.None);
                 if (result.Status is not ("Completed" or "CompletedWithWarnings"))
                 {
+                    failed = true;
+                    hasMore = false;
                     SectionStatusTextBlock.Text = $"Импорт остановлен. Статус: {result.Status}. Проверьте журнал запуска источника.";
                     break;
                 }
@@ -199,9 +202,12 @@ public partial class WorkspaceSectionWindow : Window
             }
 
             await LoadDirectSearchAsync();
-            SectionStatusTextBlock.Text = hasMore
-                ? $"Импорт приостановлен после {pageCount} страниц. Получено: {totalReceived}; создано: {totalCreated}; обновлено: {totalUpdated}; без изменений: {totalUnchanged}. Нажмите импорт ещё раз для продолжения."
-                : $"Импорт OpenStreetMap завершён. Получено: {totalReceived}; создано: {totalCreated}; обновлено: {totalUpdated}; без изменений: {totalUnchanged}. Данные — географические зацепки по ODbL, не подтверждение собственности или доступности.";
+            if (!failed)
+            {
+                SectionStatusTextBlock.Text = hasMore
+                    ? $"Импорт приостановлен после {pageCount} страниц. Получено: {totalReceived}; создано: {totalCreated}; обновлено: {totalUpdated}; без изменений: {totalUnchanged}. Нажмите импорт ещё раз для продолжения."
+                    : $"Импорт OpenStreetMap завершён. Получено: {totalReceived}; создано: {totalCreated}; обновлено: {totalUpdated}; без изменений: {totalUnchanged}. Данные — географические зацепки по ODbL, не подтверждение собственности или доступности.";
+            }
         }
         catch (Exception exception)
         {

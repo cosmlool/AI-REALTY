@@ -44,6 +44,11 @@ public sealed class OpenStreetMapPropertyDiscoveryAdapter(
 
     private async Task EnsureRecordsLoadedAsync(CancellationToken cancellationToken)
     {
+        // Keep one verified snapshot for the whole import session. Do not re-download
+        // the checksum or hash the 800+ MB PBF for every 100-record page.
+        if (_records is not null)
+            return;
+
         await _loadLock.WaitAsync(cancellationToken);
         try
         {
