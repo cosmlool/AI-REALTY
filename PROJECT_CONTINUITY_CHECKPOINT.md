@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-10
-Версия документа: 1.31
-Статус: этап 042 — OSM feature snapshot переведён с RAM на checksum-addressed SQLite; кодовый CI ожидается, ручная проверка реального PBF остаётся открытой
+Версия документа: 1.32
+Статус: этап 043 — OSM-импорт получил прогресс и отмену; Windows CI успешен. Ручная проверка полного импорта реального PBF остаётся открытой
 
 ## Назначение
 
@@ -565,7 +565,7 @@ CI run 47383498759 обнаружил literal \\n в DealRequestsWindow.xaml.cs.
 - Следующий шаг: выполнить первый реальный импорт на Windows; проверить relation geometry, количество, координаты, исходные карточки, повторный импорт и ODbL attribution.
 
 
-## Этап 042 — дисковый OSM feature snapshot (код committed, CI pending)
+## Этап 042 — дисковый OSM feature snapshot (код и CI завершены)
 
 - Устранён рост RAM, пропорциональный числу найденных OSM объектов: адаптер больше не собирает все PropertyDiscoveryRecord в List.
 - Добавлен `OpenStreetMapFeatureSnapshotStore`: сканер передаёт объекты по одному в SQLite snapshot; после успешного сканирования и записи checksum/count snapshot атомарно переименовывается из временного файла в финальный.
@@ -575,5 +575,24 @@ CI run 47383498759 обнаружил literal \\n в DealRequestsWindow.xaml.cs.
 - Добавлены тесты: создание и чтение страниц; стабильный cursor; отсутствие promotion при ошибке; отклонение checksum mismatch.
 - Адаптер сохраняет только путь/checksum снимка в памяти, а не все объекты. Сам PBF scanner по-прежнему использует disk-backed SQLite для узлов и кандидатов.
 - Кодовый commit: `84b4d03b37272bba74c0d11010913f0168a111a6`.
-- Windows CI run `48414343303` запущен; итог сборки и тестов пока не подтверждён.
+- Первый CI run `48414343303` выявил три Windows SQLite file-lock тестовых сбоя при перемещении временного snapshot. Причина — connection pooling удерживал файловые handles.
+- Исправление: `Pooling = false` для всех подключений snapshot store; commit `06c4af8e2f6da480aa145f0015674d4810f401af`.
+- Финальный Windows CI run `48414860382` завершился success: Build, Test, EF snapshot, self-contained publish и artifact upload успешны.
 - Следующий шаг: получить результат CI; затем проверить размер cache-файла, повторное открытие snapshot и импорт на реальном PBF. Ручная проверка на пользовательской Windows всё ещё обязательна.
+
+
+## Этап 043 — прогресс и безопасная отмена OSM-импорта (код и CI завершены)
+
+- Добавлен общий тип OpenStreetMapImportProgress и поток событий от downloader, PBF scanner и SQLite snapshot store до WPF-раздела «Прямой поиск объектов».
+- Во время загрузки показывается реальный процент, если сервер сообщает размер файла; загрузка копируется порциями с поддержкой CancellationToken.
+- Во время сканирования UI показывает фазу и фактические счётчики обработки; при записи snapshot отображается количество сохранённых features. Произвольные проценты для этапов без известного общего объёма не рисуются.
+- Добавлена кнопка «Отменить импорт». Безопасная отмена удаляет незавершённый download и временный snapshot. Текущая транзакция PropertyLead откатывается, ранее сохранённые страницы остаются, следующий запуск продолжает с последнего сохранённого cursor.
+- Добавлен автоматический тест отмены во время snapshot population: частичный snapshot не продвигается в cache и временный файл очищается.
+- Кодовые commits: bf255d756b0d3e5dd0ae9c56042575ea86eae9f6 (progress/cancel UI and pipeline), 1b1973719eab2aa8e54596d9c36b1d8db56623e9 (cancellation cleanup test).
+- Финальный Windows CI run https://github.com/cosmlool/AI-REALTY/actions/runs/48418166272 завершился success: Release Build 0 warnings / 0 errors; Domain 3/3; Infrastructure 99/99; всего 102/102; EF Core snapshot clean; self-contained win-x64 publish, verification и artifact upload успешны.
+- Артефакт AI-REALTY-win-x64-self-contained, ID 16340233985, размер 128,957,041 bytes, SHA-256 1bb7af3c39c178d2e5d652f8c630cfe7a4431abcaf742ee04b7600d0346013d5, expires 2026-12-23T22:17:02Z.
+- Не проверено: пользовательский запуск новой сборки и реальный импорт Geofabrik PBF на Windows. До такого прогона нельзя утверждать фактическое число найденных объектов и успешность геометрии на актуальной выгрузке.
+
+### Следующий шаг
+- Запустить обновлённую сборку и проверить отмену во время скачивания/сканирования, повторное продолжение импорта, точные границы RU-MOW/RU-MOS, количество PropertyLead и отображение точек на карте.
+- При ошибке сохранить текст CollectionRun/ErrorSummary и расширять scanner по фактической структуре PBF, не подменяя геометрию bbox.

@@ -1592,3 +1592,38 @@ AI-REALTY имеет два равноправных контура поиска
 ### Следующий шаг
 - Дождаться CI, исправить ошибки, затем повторно проверить сборку и EF snapshot.
 - Выполнить фактический импорт на Windows: проверить создание SQLite snapshot, его повторное использование после перезапуска, paging, повторный импорт и координаты/ссылки.
+
+
+## 2026-12-10 — Этап 042: устранение SQLite file lock и финальный CI
+
+- Первый snapshot CI run 48414343303 показал, что SQLite connection pooling удерживает file handles и блокирует атомарное перемещение/удаление временного snapshot на Windows.
+- Отключён pooling во всех connection string builder методах OpenStreetMapFeatureSnapshotStore; fix commit 06c4af8e2f6da480aa145f0015674d4810f401af.
+- Финальный Windows CI run https://github.com/cosmlool/AI-REALTY/actions/runs/48414860382 — success: build, tests, EF model snapshot, self-contained publish и artifact upload прошли.
+- Stage 042 закрыт по коду и CI. Реальный PBF import на Windows всё ещё не проверен.
+
+## 2026-12-10 — Этап 043: прогресс, отмена и возобновление OpenStreetMap import
+
+### Реализовано
+- Введён OpenStreetMapImportProgress для передачи статуса от downloader, scanner и snapshot store в WPF UI.
+- Downloader копирует HTTP response потоково порциями 1 MiB и сообщает фактические загруженные байты/Content-Length. Контрольная сумма проверяется до замены PBF.
+- Scanner сообщает фазу индексирующего прохода, число проиндексированных узлов, переход ко второму проходу и число объектов, прошедших точную административную фильтрацию.
+- Snapshot store сообщает число сохранённых объектов и публикацию завершённого snapshot.
+- В Direct Search добавлены progress bar и кнопка «Отменить импорт». При скачивании отображается реальный процент только при известном Content-Length; для этапов без известного общего объёма используется indeterminate progress и содержательный текст.
+- CancellationToken проходит от WPF handler в общий PropertyDiscoveryService, далее — в adapter/downloader/scanner/snapshot store.
+- Отмена во время скачивания удаляет .download; отмена во время сканирования/записи удаляет незавершённый .building snapshot. Неполный snapshot не попадает в cache.
+- Страница PropertyLead сохраняется транзакционно. Уже committed pages сохраняются, отменённая страница откатывается, source cursor не продвигается; следующий запуск продолжает с последнего committed cursor.
+- Добавлен тест CancellationDuringPopulationRemovesPartialSnapshot.
+
+### Коммиты и проверки
+- bf255d756b0d3e5dd0ae9c56042575ea86eae9f6 — progress reporting, download progress, scanner phases/counters, WPF cancel.
+- 1b1973719eab2aa8e54596d9c36b1d8db56623e9 — test cancellation cleanup.
+- Windows CI run https://github.com/cosmlool/AI-REALTY/actions/runs/48418166272 — success.
+- Release Build: 0 warnings / 0 errors.
+- Domain tests: 3/3; Infrastructure tests: 99/99; total 102/102.
+- EF Core: no pending model changes. Self-contained win-x64 publish, publish verification and artifact upload successful.
+- Artifact ID 16340233985, 128,957,041 bytes, SHA-256 1bb7af3c39c178d2e5d652f8c630cfe7a4431abcaf742ee04b7600d0346013d5.
+
+### Ограничения / следующий шаг
+- Фактический запуск на пользовательской Windows и реальный Geofabrik PBF import не выполнялись; административные relations/rings на текущем snapshot не подтверждены.
+- Проверить скачивание, отмену, сканирование, отмену, безопасную очистку, возобновление, количество PropertyLead, исходные ссылки и карту.
+- Если актуальный PBF содержит nested relation members или неоднозначную геометрию, диагностировать структуру и расширить scanner без bbox fallback.

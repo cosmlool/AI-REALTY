@@ -410,3 +410,14 @@ The OSM discovery adapter no longer materializes the full regional feature set i
 Discovery pages are read from SQLite using keyset pagination over the snapshot sequence; the adapter returns at most 100 records per request. The continuation cursor carries the Geofabrik checksum and last sequence. The adapter retains only the cache path/checksum in memory. Automated tests cover stable page continuation, failed-build cleanup, and checksum mismatch rejection.
 
 Stage 042 commit: `84b4d03b37272bba74c0d11010913f0168a111a6`. Windows CI run `48414343303` was pending when this entry was recorded. User-side import against the real current PBF remains unverified.
+
+
+## OpenStreetMap import progress and cancellation (stage 043)
+
+The user-triggered import reports progress from the downloader, multi-pass PBF scanner and SQLite snapshot store to the WPF Direct Search workspace. Download progress uses actual bytes and HTTP Content-Length when available. Scanner stages report real phase/count information; unknown totals are not converted into invented percentages.
+
+A Cancel button passes a CancellationToken through PropertyDiscoveryService and the OSM adapter to download, scan and snapshot creation. Incomplete .download and .building files are cleaned up. The current PropertyLead page is transactional: already committed pages remain, the cancelled page rolls back and the continuation cursor stays at the last committed page so the next run resumes safely.
+
+Stage 043 final Windows CI run https://github.com/cosmlool/AI-REALTY/actions/runs/48418166272 succeeded: 0 build warnings/errors, Domain 3/3, Infrastructure 99/99, EF snapshot clean and self-contained publish successful. Artifact ID 16340233985, SHA-256 1bb7af3c39c178d2e5d652f8c630cfe7a4431abcaf742ee04b7600d0346013d5.
+
+The first real PBF import and Windows UI cancellation/resume smoke test remain open. No real-world feature count or administrative boundary success is claimed before that test.
