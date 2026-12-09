@@ -27,6 +27,25 @@ public sealed class OpenStreetMapPropertyDiscoveryAdapter(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        // A null cursor means PropertyDiscoveryService is starting a new collection run.
+        // Re-check Geofabrik's checksum once for that run so a long-lived app can discover
+        // a newly published daily extract. Subsequent pages keep the verified snapshot.
+        if (request.ContinuationCursor is null)
+        {
+            await _loadLock.WaitAsync(cancellationToken);
+            try
+            {
+                _snapshotPath = null;
+                _loadedMd5 = null;
+                _featureCount = 0;
+            }
+            finally
+            {
+                _loadLock.Release();
+            }
+        }
+
         await EnsureSnapshotLoadedAsync(cancellationToken);
 
         var checksum = _loadedMd5 ?? throw new InvalidOperationException("The OpenStreetMap snapshot is not initialized.");
