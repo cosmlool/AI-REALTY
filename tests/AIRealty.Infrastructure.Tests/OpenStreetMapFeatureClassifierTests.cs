@@ -82,6 +82,18 @@ public sealed class OpenStreetMapBoundaryRingAssemblerTests
     }
 
     [Fact]
+    public void CountsDegenerateClosedWayAsUnclosed()
+    {
+        var result = OpenStreetMapBoundaryRingAssembler.Assemble(new IReadOnlyList<long>[]
+        {
+            new long[] { 1, 2, 1 }
+        });
+
+        Assert.Empty(result.ClosedRings);
+        Assert.Equal(1, result.UnclosedSegments);
+    }
+
+    [Fact]
     public void DoesNotInventMissingBoundarySegments()
     {
         var result = OpenStreetMapBoundaryRingAssembler.Assemble(new IReadOnlyList<long>[]

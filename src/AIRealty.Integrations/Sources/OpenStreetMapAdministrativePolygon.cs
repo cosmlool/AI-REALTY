@@ -19,7 +19,7 @@ public static class OpenStreetMapBoundaryRingAssembler
             .Cast<IReadOnlyList<long>>()
             .ToList();
         var remaining = segments.Where(segment => segment[0] != segment[^1]).ToList();
-        var unclosed = 0;
+        var unclosed = segments.Count(segment => segment[0] == segment[^1] && segment.Count < 4);
 
         while (remaining.Count > 0)
         {
