@@ -34,6 +34,8 @@ public sealed class OpenStreetMapPbfFeatureScanner
         long indexedNodes = 0;
         var skippedWays = 0;
         var emitted = 0;
+        var boundaryDiagnostics = new List<Dictionary<string, object?>>();
+        var scanFailure = (string?)null;
 
         try
         {
@@ -66,6 +68,22 @@ public sealed class OpenStreetMapPbfFeatureScanner
                         var tags = ReadTags(relation);
                         if (!OpenStreetMapAdministrativeRelationSelector.TryIdentify(tags, out var region))
                             continue;
+                        var memberDiagnostics = (relation.Members ?? []).GroupBy(member =>
+                            $"{member.Type}:{member.Role?.Trim().ToLowerInvariant() ?? string.Empty}")
+                            .ToDictionary(group => group.Key, group => group.Count());
+                        var diagnostic = new Dictionary<string, object?>
+                        {
+                            ["relationId"] = relation.Id.Value,
+                            ["name"] = region.Name,
+                            ["iso3166_2"] = region.Iso3166_2,
+                            ["memberCounts"] = memberDiagnostics,
+                            ["directOuterWays"] = (relation.Members ?? []).Count(member => member.Type == OsmGeoType.Way && string.Equals(member.Role, "outer", StringComparison.OrdinalIgnoreCase)),
+                            ["directInnerWays"] = (relation.Members ?? []).Count(member => member.Type == OsmGeoType.Way && string.Equals(member.Role, "inner", StringComparison.OrdinalIgnoreCase)),
+                            ["nestedRelations"] = (relation.Members ?? []).Count(member => member.Type == OsmGeoType.Relation)
+                        };
+                        boundaryDiagnostics.Add(diagnostic);
+                        progress?.Report(new OpenStreetMapImportProgress("BoundaryDiagnostics",
+                            $"Найдена граница {region.Name}: relation/{relation.Id.Value}; outer ways: {diagnostic["directOuterWays"]}, inner ways: {diagnostic["directInnerWays"]}, вложенных relations: {diagnostic["nestedRelations"]}."));
                         await InsertAdministrativeRelationAsync(connection, transaction, relation, region, cancellationToken);
                     }
                 }
@@ -113,7 +131,7 @@ public sealed class OpenStreetMapPbfFeatureScanner
 
             // No feature is emitted until both administrative geometries have been resolved and validated.
             progress?.Report(new OpenStreetMapImportProgress("Filtering", "Проверяю точное попадание объектов в административные полигоны..."));
-            var boundaries = await BuildAdministrativeBoundariesAsync(connection, cancellationToken);
+            var boundaries = await BuildAdministrativeBoundariesAsync(connection, boundaryDiagnostics, progress, cancellationToken);
             using (var command = connection.CreateCommand())
             {
                 command.CommandText = """
@@ -146,14 +164,54 @@ public sealed class OpenStreetMapPbfFeatureScanner
             progress?.Report(new OpenStreetMapImportProgress("ScanComplete", $"Сканирование завершено. Найдено объектов: {emitted:N0}.", emitted, emitted, "features"));
             return new OpenStreetMapScanResult(indexedNodes, emitted, skippedWays);
         }
+        catch (Exception exception)
+        {
+            scanFailure = exception.Message;
+            throw;
+        }
         finally
         {
+            try
+            {
+                Directory.CreateDirectory(workingDirectory);
+                var report = JsonSerializer.Serialize(new
+                {
+                    generatedUtc = DateTimeOffset.UtcNow,
+                    pbfPath,
+                    indexedNodes,
+                    stagedFeatures = await CountStagedFeaturesSafeAsync(indexPath),
+                    featuresEmitted = emitted,
+                    waysSkippedWithoutGeometry = skippedWays,
+                    relations = boundaryDiagnostics,
+                    failure = scanFailure
+                }, new JsonSerializerOptions { WriteIndented = true });
+                await File.WriteAllTextAsync(Path.Combine(workingDirectory, "boundary-diagnostics-latest.json"), report, CancellationToken.None);
+            }
+            catch
+            {
+                // Diagnostics must never mask the original scan result or failure.
+            }
             SqliteConnection.ClearAllPools();
             if (File.Exists(indexPath)) File.Delete(indexPath);
             if (File.Exists(indexPath + "-journal")) File.Delete(indexPath + "-journal");
             if (File.Exists(indexPath + "-wal")) File.Delete(indexPath + "-wal");
             if (File.Exists(indexPath + "-shm")) File.Delete(indexPath + "-shm");
         }
+    }
+
+    private static async Task<int?> CountStagedFeaturesSafeAsync(string indexPath)
+    {
+        if (!File.Exists(indexPath)) return null;
+        try
+        {
+            var builder = new SqliteConnectionStringBuilder { DataSource = indexPath, Mode = SqliteOpenMode.ReadOnly, Pooling = false };
+            await using var connection = new SqliteConnection(builder.ToString());
+            await connection.OpenAsync(CancellationToken.None);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM staged_features;";
+            return Convert.ToInt32(await command.ExecuteScalarAsync(CancellationToken.None), CultureInfo.InvariantCulture);
+        }
+        catch { return null; }
     }
 
     private static FileStream OpenPbf(string path) =>
@@ -308,7 +366,8 @@ public sealed class OpenStreetMapPbfFeatureScanner
     }
 
     private static async Task<IReadOnlyList<OpenStreetMapAdministrativePolygon>> BuildAdministrativeBoundariesAsync(
-        SqliteConnection connection, CancellationToken ct)
+        SqliteConnection connection, List<Dictionary<string, object?>> diagnostics,
+        IProgress<OpenStreetMapImportProgress>? progress, CancellationToken ct)
     {
         var relations = new List<(long Id, string Name, string Iso)>();
         await using (var command = connection.CreateCommand())
@@ -351,15 +410,36 @@ public sealed class OpenStreetMapPbfFeatureScanner
             var innerIds = ways.Where(x => x.Key.Role == "inner").Select(x => (IReadOnlyList<long>)x.Value).ToArray();
             var outer = OpenStreetMapBoundaryRingAssembler.Assemble(outerIds);
             var inner = OpenStreetMapBoundaryRingAssembler.Assemble(innerIds);
+            var diagnostic = diagnostics.Single(item => Convert.ToInt64(item["relationId"], CultureInfo.InvariantCulture) == relation.Id);
+            diagnostic["outerWayRows"] = outerIds.Length;
+            diagnostic["innerWayRows"] = innerIds.Length;
+            diagnostic["outerClosedRings"] = outer.ClosedRings.Count;
+            diagnostic["innerClosedRings"] = inner.ClosedRings.Count;
+            diagnostic["outerUnclosedSegments"] = outer.UnclosedSegments;
+            diagnostic["innerUnclosedSegments"] = inner.UnclosedSegments;
+            progress?.Report(new OpenStreetMapImportProgress("BoundaryDiagnostics",
+                $"{relation.Name}: outer ways {outerIds.Length}, closed rings {outer.ClosedRings.Count}, unclosed {outer.UnclosedSegments}; inner ways {innerIds.Length}, closed rings {inner.ClosedRings.Count}, unclosed {inner.UnclosedSegments}."));
             if (outer.UnclosedSegments != 0 || inner.UnclosedSegments != 0 || outer.ClosedRings.Count == 0)
-                throw new InvalidDataException($"Administrative relation {relation.Iso} has incomplete or invalid boundary rings.");
+                throw new InvalidDataException($"Administrative relation {relation.Iso} (relation/{relation.Id}) has incomplete rings: outer ways={outerIds.Length}, closed={outer.ClosedRings.Count}, unclosed={outer.UnclosedSegments}; inner ways={innerIds.Length}, closed={inner.ClosedRings.Count}, unclosed={inner.UnclosedSegments}. Nested relations={diagnostic["nestedRelations"]}.");
 
             var outerCoordinates = new List<IReadOnlyList<(double Latitude, double Longitude)>>();
             var innerCoordinates = new List<IReadOnlyList<(double Latitude, double Longitude)>>();
+            var missingBoundaryNodes = 0;
             foreach (var ring in outer.ClosedRings)
-                outerCoordinates.Add(await ResolveWayCoordinatesAsync(connection, ring, ct));
+            {
+                var coordinates = await ResolveWayCoordinatesAsync(connection, ring, ct);
+                missingBoundaryNodes += ring.Count - coordinates.Count;
+                outerCoordinates.Add(coordinates);
+            }
             foreach (var ring in inner.ClosedRings)
-                innerCoordinates.Add(await ResolveWayCoordinatesAsync(connection, ring, ct));
+            {
+                var coordinates = await ResolveWayCoordinatesAsync(connection, ring, ct);
+                missingBoundaryNodes += ring.Count - coordinates.Count;
+                innerCoordinates.Add(coordinates);
+            }
+            diagnostic["missingBoundaryNodeCoordinates"] = missingBoundaryNodes;
+            if (missingBoundaryNodes != 0)
+                throw new InvalidDataException($"Administrative relation {relation.Iso} (relation/{relation.Id}) is missing coordinates for {missingBoundaryNodes} boundary node references.");
 
             polygons.Add(new OpenStreetMapAdministrativePolygon(relation.Name, relation.Iso,
                 outerCoordinates, innerCoordinates));
