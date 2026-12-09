@@ -305,33 +305,37 @@ public sealed class OpenStreetMapPbfFeatureScanner
                 ct.ThrowIfCancellationRequested();
                 var current = queue.Dequeue();
                 if (!visited.Add((current.RelationId, current.InheritedRole))) continue;
-                await using var command = connection.CreateCommand();
-                command.CommandText = "SELECT member_type, member_id, role FROM relation_member_edges WHERE parent_relation_id=$parent ORDER BY member_id;";
-                command.Parameters.AddWithValue("$parent", current.RelationId);
-                await using var reader = await command.ExecuteReaderAsync(ct);
-                var nested = new List<(long Id, string Role)>();
-                while (await reader.ReadAsync(ct))
+                var members = new List<(OsmGeoType Type, long Id, string Role)>();
+                await using (var command = connection.CreateCommand())
                 {
-                    var type = (OsmGeoType)reader.GetInt32(0);
-                    var memberId = reader.GetInt64(1);
-                    var ownRole = reader.GetString(2);
-                    var effectiveRole = ownRole is "outer" or "inner" ? ownRole : current.InheritedRole;
-                    if (type == OsmGeoType.Way)
+                    command.CommandText = "SELECT member_type, member_id, role FROM relation_member_edges WHERE parent_relation_id=$parent ORDER BY member_id;";
+                    command.Parameters.AddWithValue("$parent", current.RelationId);
+                    await using var reader = await command.ExecuteReaderAsync(ct);
+                    while (await reader.ReadAsync(ct))
+                        members.Add(((OsmGeoType)reader.GetInt32(0), reader.GetInt64(1), reader.GetString(2)));
+                }
+
+                var nested = new List<(long Id, string Role)>();
+                foreach (var member in members)
+                {
+                    var effectiveRole = member.Role is "outer" or "inner" ? member.Role : current.InheritedRole;
+                    if (member.Type == OsmGeoType.Way)
                     {
                         if (effectiveRole is not ("outer" or "inner")) continue;
                         await using var insert = connection.CreateCommand();
                         insert.CommandText = "INSERT OR IGNORE INTO admin_members(relation_id, way_id, role) VALUES($root, $way, $role);";
                         insert.Parameters.AddWithValue("$root", root);
-                        insert.Parameters.AddWithValue("$way", memberId);
+                        insert.Parameters.AddWithValue("$way", member.Id);
                         insert.Parameters.AddWithValue("$role", effectiveRole);
                         await insert.ExecuteNonQueryAsync(ct);
                     }
-                    else if (type == OsmGeoType.Relation && effectiveRole is "outer" or "inner" && !current.Path.Contains(memberId))
+                    else if (member.Type == OsmGeoType.Relation &&
+                             (effectiveRole is "outer" or "inner") && !current.Path.Contains(member.Id))
                     {
-                        nested.Add((memberId, effectiveRole));
+                        nested.Add((member.Id, effectiveRole));
                     }
                 }
-                await reader.DisposeAsync();
+
                 foreach (var item in nested)
                 {
                     var path = new HashSet<long>(current.Path) { item.Id };
