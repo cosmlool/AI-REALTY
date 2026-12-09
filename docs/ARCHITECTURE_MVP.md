@@ -421,3 +421,8 @@ A Cancel button passes a CancellationToken through PropertyDiscoveryService and 
 Stage 043 final Windows CI run https://github.com/cosmlool/AI-REALTY/actions/runs/48418166272 succeeded: 0 build warnings/errors, Domain 3/3, Infrastructure 99/99, EF snapshot clean and self-contained publish successful. Artifact ID 16340233985, SHA-256 1bb7af3c39c178d2e5d652f8c630cfe7a4431abcaf742ee04b7600d0346013d5.
 
 The first real PBF import and Windows UI cancellation/resume smoke test remain open. No real-world feature count or administrative boundary success is claimed before that test.
+
+
+## OSM refresh между collection runs (stage 044)
+
+A long-lived desktop process must not pin the same in-memory OSM snapshot forever. When PropertyDiscoveryService starts a new collection run (null continuation cursor), the OSM adapter clears only its in-memory snapshot path/checksum under the adapter load lock and calls the downloader again. The downloader revalidates the current Geofabrik checksum: an unchanged checksum reuses the existing checksum-addressed SQLite snapshot; a new checksum builds a separate snapshot. Requests for later pages carry a non-null cursor and continue using the same verified snapshot. Old checksum-addressed files are retained rather than deleted while prior runs may still reference them. Stage 044 code commit: 87c95921c5f54137c0b733d0af9b40735557426e; CI run 48419354542 was pending at documentation time. The real PBF relation/ring smoke test remains open.
