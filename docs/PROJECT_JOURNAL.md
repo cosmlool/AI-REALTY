@@ -1639,3 +1639,12 @@ AI-REALTY имеет два равноправных контура поиска
 
 ### Следующий шаг
 - Дождаться CI этапа 044; затем сделать отдельный диагностический прогон реального PBF и записать relation IDs, member composition, ring counts, незамкнутые сегменты, число отфильтрованных объектов и итоговое число PropertyLead. При вложенных relation members расширять scanner по фактической структуре, без bbox fallback.
+
+
+## 2026-12-10 — Этап 045: диагностика административных границ OpenStreetMap
+
+- Добавлена запись диагностического отчёта OpenStreetMap/scan-work/boundary-diagnostics-latest.json для каждого запуска scanner, включая неудачный. В отчёт входят PBF path, indexed nodes, staged candidates (когда staging DB доступна), emitted features, пропущенные ways, relation IDs, names, ISO codes, member-type/role counts, direct outer/inner members, nested relation count, фактические boundary way rows, closed rings, unclosed segments, отсутствующие координаты boundary nodes и исходное сообщение ошибки.
+- Во время сканирования UI получает краткие диагностические сообщения по найденным relation и собранным outer/inner rings. Ошибка неполной геометрии содержит relation ID и счётчики.
+- Отчёт пишется в finally; ошибка диагностической записи не перекрывает первичную ошибку сканирования.
+- Код commit: b06b62461e5846cd1786e5e5259a67a8e0a4ff8a. CI ещё не подтверждён.
+- Не заявляем, что текущий Geofabrik PBF реально импортирован: ручной запуск на Windows остаётся необходимым.
