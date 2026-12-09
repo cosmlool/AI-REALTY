@@ -37,7 +37,8 @@ public sealed class OpenStreetMapFeatureSnapshotStore
             {
                 DataSource = temporaryPath,
                 Mode = SqliteOpenMode.ReadWriteCreate,
-                Cache = SqliteCacheMode.Private
+                Cache = SqliteCacheMode.Private,
+                Pooling = false
             }.ToString();
 
             await using (var connection = new SqliteConnection(connectionString))
@@ -139,7 +140,8 @@ public sealed class OpenStreetMapFeatureSnapshotStore
         {
             DataSource = snapshotPath,
             Mode = SqliteOpenMode.ReadOnly,
-            Cache = SqliteCacheMode.Private
+            Cache = SqliteCacheMode.Private,
+                Pooling = false
         }.ToString();
         await using var connection = new SqliteConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
@@ -164,7 +166,8 @@ public sealed class OpenStreetMapFeatureSnapshotStore
         {
             DataSource = snapshotPath,
             Mode = SqliteOpenMode.ReadOnly,
-            Cache = SqliteCacheMode.Private
+            Cache = SqliteCacheMode.Private,
+                Pooling = false
         }.ToString();
 
         var features = new List<OpenStreetMapFeature>(pageSize);
