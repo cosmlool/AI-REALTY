@@ -46,3 +46,11 @@ AI-REALTY должен находить физические коммерчес�
 - Реализован двухпроходный scanner с временным SQLite индексом node coordinates и классификацией коммерческих объектов.
 - Реализованы базовые компоненты сборки outer/inner rings из OSM way fragments и point-in-polygon.
 - Не реализованы чтение и идентификация административных relations из PBF, persistence через PropertyDiscoveryService и UI импорта. Поэтому географическая фильтрация ещё не активна, а OSM не считается подключённым источником.
+
+
+## Этап 040 — извлечение целевой географии
+
+- Scanner извлекает только administrative relations `boundary=administrative`, `admin_level=4` для `RU-MOW` и `RU-MOS` (или точные имена при отсутствии ISO).
+- Node coordinates, relation members, boundary way node references и промежуточные кандидаты хранятся в локальной временной SQLite staging базе; полный PBF и полный набор геометрий не держатся в памяти.
+- Сначала валидируются оба административных полигона; только затем staged commercial features проверяются по polygon inclusion с учётом inner rings.
+- Текущая реализация поддерживает прямые way members outer/inner. Вложенные relation members требуют отдельного расширения; при неполной границе импорт завершается ошибкой, а не переключается на приблизительный bbox.

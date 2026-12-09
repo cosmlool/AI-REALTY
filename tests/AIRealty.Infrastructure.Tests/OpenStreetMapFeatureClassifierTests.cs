@@ -140,3 +140,46 @@ public sealed class OpenStreetMapAdministrativePolygonTests
                 Array.Empty<IReadOnlyList<(double, double)>>()));
     }
 }
+
+
+public sealed class OpenStreetMapAdministrativeRelationSelectorTests
+{
+    [Theory]
+    [InlineData("RU-MOW", "Москва", "RU-MOW")]
+    [InlineData("RU-MOS", "Московская область", "RU-MOS")]
+    [InlineData(null, "Москва", "RU-MOW")]
+    [InlineData(null, "Moscow Oblast", "RU-MOS")]
+    public void IdentifiesOnlyTargetLevelFourAdministrativeRelations(
+        string? iso, string name, string expected)
+    {
+        var tags = new Dictionary<string, string>
+        {
+            ["boundary"] = "administrative",
+            ["admin_level"] = "4",
+            ["name:ru"] = name
+        };
+        if (iso is not null) tags["ISO3166-2"] = iso;
+
+        Assert.True(OpenStreetMapAdministrativeRelationSelector.TryIdentify(tags, out var region));
+        Assert.Equal(expected, region.Iso3166_2);
+    }
+
+    [Theory]
+    [InlineData("administrative", "6", "RU-MOW")]
+    [InlineData("political", "4", "RU-MOW")]
+    [InlineData("administrative", "4", "RU-TUL")]
+    [InlineData("administrative", "4", "Тульская область")]
+    public void RejectsWrongLevelBoundaryOrUnrelatedRegion(
+        string boundary, string level, string isoOrName)
+    {
+        var tags = new Dictionary<string, string>
+        {
+            ["boundary"] = boundary,
+            ["admin_level"] = level,
+            ["ISO3166-2"] = isoOrName,
+            ["name:ru"] = isoOrName
+        };
+
+        Assert.False(OpenStreetMapAdministrativeRelationSelector.TryIdentify(tags, out _));
+    }
+}
