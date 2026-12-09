@@ -171,3 +171,14 @@
 - План: потоковый PBF import через OsmSharp, временный индекс node coordinates на диске, сохранение исходных OSM tags, OSM type/id, source URL и даты snapshot; запись в PropertyLead через общий PropertyDiscoveryService.
 - OSM не подтверждает право собственности, доступность объекта для сделки или актуальное назначение.
 - Не использовать Overpass/public tile servers для массовой выгрузки. Не собирать contributor usernames/IDs. Следовать ADR-006.
+
+
+## OpenStreetMap — реализация этапа 041
+
+- Статус: адаптер и ручной импорт реализованы; Windows CI run 48413118344 прошёл.
+- Adapter key: `openstreetmap-central-fed-district`; contract: `IPropertyDiscoveryAdapter`.
+- Путь записи: PBF scanner → `PropertyDiscoveryRecord` → `PropertyDiscoveryService` → `PropertyLead`. Используются общий source lease, CollectionRun, транзакции, hash и пагинация.
+- Запуск ручной из «Прямого поиска объектов»; source row создаётся при первом импорте. Нет автоматического скачивания PBF при старте приложения.
+- Сохранены OSM element URL, type/id, raw tags, координаты и ODbL provenance. OSM features не трактуются как verified owners или активные listings.
+- CI: 98/98 тестов, 0 build warnings/errors, EF snapshot clean, publish успешен.
+- Реальный импорт Geofabrik PBF на пользовательской Windows ещё не выполнен; фактическое количество объектов и полнота relation geometry не подтверждены.

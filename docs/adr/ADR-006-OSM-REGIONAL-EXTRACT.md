@@ -54,3 +54,12 @@ AI-REALTY должен находить физические коммерчес�
 - Node coordinates, relation members, boundary way node references и промежуточные кандидаты хранятся в локальной временной SQLite staging базе; полный PBF и полный набор геометрий не держатся в памяти.
 - Сначала валидируются оба административных полигона; только затем staged commercial features проверяются по polygon inclusion с учётом inner rings.
 - Текущая реализация поддерживает прямые way members outer/inner. Вложенные relation members требуют отдельного расширения; при неполной границе импорт завершается ошибкой, а не переключается на приблизительный bbox.
+
+
+## Статус реализации (этап 041)
+
+- Geofabrik PBF downloader, disk-backed scanner, administrative boundary selector/geometry и polygon filter реализованы.
+- `OpenStreetMapPropertyDiscoveryAdapter` реализует общий `IPropertyDiscoveryAdapter`; результаты проходят через общий `PropertyDiscoveryService` и сохраняются как `PropertyLead`.
+- Добавлена ручная кнопка импорта в «Прямом поиске объектов»; нет автозагрузки большого PBF при старте.
+- Windows CI run 48413118344: Build 0 warnings/errors, tests 98/98, EF snapshot clean, self-contained win-x64 publish successful.
+- Ручная проверка на реальном текущем Geofabrik PBF остаётся обязательной. Nested relation members пока не поддерживаются; incomplete boundaries cause a hard failure, never bbox fallback.

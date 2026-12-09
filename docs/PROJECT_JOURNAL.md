@@ -1543,3 +1543,27 @@ AI-REALTY имеет два равноправных контура поиска
 ### Следующий шаг
 - Дождаться CI последнего коммита, устранить ошибки при необходимости.
 - Затем проверить первый импорт на Windows и записать фактические показатели/результаты в журнал.
+
+
+## 2026-12-10 — Этап 041: финальная проверка CI и публикация сборки
+
+### Результат
+- Проверен последний кодовый commit `332520a279058461535f8248b6610f2662c7440e`.
+- Windows CI run [48413118344](https://github.com/cosmlool/AI-REALTY/actions/runs/48413118344) завершился success.
+- Release Build: 0 warnings / 0 errors.
+- Domain tests: 3/3; Infrastructure tests: 95/95; всего 98/98.
+- EF Core: `No changes have been made to the model since the last migration.`
+- Self-contained win-x64 publish, проверка runtime files + map.html, создание SHA-256 manifest и upload artifact прошли.
+- Publish output: 783 files, 303.6 MB.
+- Артефакт `AI-REALTY-win-x64-self-contained`: ID `16337049680`, размер 128,946,184 bytes, SHA-256 `465bd8998b7c16e3a6b889d25db8a73233f6e28d94368a873a54dbdb042ed2c8`, срок хранения до 2026-12-23 21:49:51 UTC.
+- Последний UI patch показывает ODbL attribution и читает ErrorSummary последнего CollectionRun по стабильному Id, не сортируя DateTimeOffset в SQLite.
+
+### Статус этапа
+- OSM scanner доступен через общий PropertyDiscoveryService и кнопку ручного импорта в разделе «Прямой поиск объектов».
+- Код и CI проверены. Первый прогон на настоящем Geofabrik PBF на пользовательской Windows остаётся незавершённым.
+- До ручного прогона нельзя утверждать, что текущий PBF содержит ровно ожидаемые relations или что импорт уже дал определённое количество объектов.
+
+### Следующий шаг
+- Запустить опубликованную сборку, открыть «Прямой поиск объектов» и нажать «Импортировать OpenStreetMap».
+- Проверить загрузку PBF, валидацию RU-MOW/RU-MOS, сохранение PropertyLead, исходные ссылки, координаты, повторный импорт и отображение на карте.
+- Зафиксировать фактическое количество записей и возможные ошибки геометрии; если в boundary relation есть nested relation members, расширить scanner без bbox fallback.
