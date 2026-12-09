@@ -227,3 +227,8 @@ Windows CI run 47653647091 обнаружил CS9307 в EF expression trees из
 5. Проверить, что повторный импорт не создаёт дубли PropertyLead.
 
 CI для кода: https://github.com/cosmlool/AI-REALTY/actions/runs/48419354542 (на момент добавления инструкции выполняется). Фактический запуск на реальном PBF остаётся обязательным.
+
+
+## Этап 045 — диагностика границ OSM
+
+После попытки импорта проверьте файл %LOCALAPPDATA%\\AI-REALTY\\OpenStreetMap\\scan-work\\boundary-diagnostics-latest.json. Он создаётся и при неудачном сканировании. В нём должны быть relation IDs для RU-MOW/RU-MOS, состав членов, число outer/inner ways, closed/unclosed rings, пропущенные координаты boundary nodes, число staged candidates и текст ошибки. Не считать импорт успешным, если отчёт содержит failure или отсутствует одна из двух целевых границ. Диагностический файл может содержать локальный путь к PBF; не публикуйте его без необходимости.
