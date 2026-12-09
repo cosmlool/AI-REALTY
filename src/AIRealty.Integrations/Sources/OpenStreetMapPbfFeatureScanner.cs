@@ -318,7 +318,8 @@ public sealed class OpenStreetMapPbfFeatureScanner
                 var nested = new List<(long Id, string Role)>();
                 foreach (var member in members)
                 {
-                    var effectiveRole = member.Role is "outer" or "inner" ? member.Role : current.InheritedRole;
+                    if (!OpenStreetMapNestedRelationRoleResolver.TryResolve(current.InheritedRole, member.Role, out var effectiveRole))
+                        continue;
                     if (member.Type == OsmGeoType.Way)
                     {
                         if (effectiveRole is not ("outer" or "inner")) continue;
