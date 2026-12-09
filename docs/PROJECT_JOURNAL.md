@@ -1648,3 +1648,21 @@ AI-REALTY имеет два равноправных контура поиска
 - Отчёт пишется в finally; ошибка диагностической записи не перекрывает первичную ошибку сканирования.
 - Код commit: b06b62461e5846cd1786e5e5259a67a8e0a4ff8a. CI ещё не подтверждён.
 - Не заявляем, что текущий Geofabrik PBF реально импортирован: ручной запуск на Windows остаётся необходимым.
+
+
+## 2026-12-10 — Этап 046: раскрытие вложенных административных relations
+
+### Сделано ранее — этап 045
+- Диагностический scanner commit b06b62461e5846cd1786e5e5259a67a8e0a4ff8a прошёл Windows CI run 48420479984: Build, Test, EF snapshot, self-contained publish и artifact upload — success.
+
+### Делаем сейчас — этап 046
+- Добавлено сохранение relation-member edges в disk-backed SQLite при первом проходе PBF.
+- Перед проходом boundary ways выполняется обход вложенных relations от корневых RU-MOW/RU-MOS relations. Роли outer/inner наследуются по дереву; явная outer/inner роль дочернего member переопределяет родительскую. subarea/пустые роли без подходящего родителя игнорируются.
+- Обход защищён от циклов branch path и от повторной обработки relation с той же эффективной ролью. Way membership вставляется с INSERT OR IGNORE.
+- Добавлены тесты для role inheritance/override и нецелевых ролей.
+- Кодовые commits: 5f4fe53170e1fd0f8a52644040e571f518749988, 7e0baa59beee3e4a7ffb7e79be925eb404947776, 1a0d0c15cb820afb4fe0585111d3d353ed4bd9ff, 65ae4ce64664c042b8cc08c8e46ee6803150fc7a, 4adf116de6737d574adb8bfd99fc5797aa7db882.
+- CI для итогового кода ещё выполняется/ожидается; не считать этап завершённым до зелёного Windows workflow.
+
+### Будем делать
+- После CI — реальный PBF import на Windows и анализ boundary-diagnostics-latest.json; проверить relation IDs, ring closure, отсутствие missing nodes, число найденных leads, повторный импорт и карту.
+- Если реальная структура не соответствует предположениям по role inheritance, адаптировать парсер по диагностике, не использовать bbox fallback.
