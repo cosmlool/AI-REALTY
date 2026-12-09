@@ -68,6 +68,9 @@ public sealed class OpenStreetMapPbfFeatureScanner
                 transaction.Commit();
             }
 
+            // Boundary way IDs are few; load their relation roles once instead of querying SQLite for every PBF way.
+            var boundaryWayReferences = await LoadBoundaryWayReferencesAsync(connection, cancellationToken);
+
             // Pass 2: retain ways belonging to target boundary relations and stage candidate features on disk.
             using (var file = OpenPbf(pbfPath))
             using (var source = new PBFOsmStreamSource(file))
@@ -87,7 +90,8 @@ public sealed class OpenStreetMapPbfFeatureScanner
                     }
                     else if (geo is Way way && way.Id is not null)
                     {
-                        await CaptureBoundaryWayAsync(connection, transaction, way, cancellationToken);
+                        if (boundaryWayReferences.TryGetValue(way.Id.Value, out var references))
+                            await CaptureBoundaryWayAsync(connection, transaction, way, references, cancellationToken);
                         var tags = ReadTags(way);
                         var type = _classifier.Classify(tags, false);
                         if (type is null) continue;
@@ -210,20 +214,26 @@ public sealed class OpenStreetMapPbfFeatureScanner
         }
     }
 
-    private static async Task CaptureBoundaryWayAsync(SqliteConnection connection, SqliteTransaction transaction,
-        Way way, CancellationToken ct)
+    private static async Task<Dictionary<long, List<(long RelationId, string Role)>>> LoadBoundaryWayReferencesAsync(
+        SqliteConnection connection, CancellationToken ct)
     {
-        var references = new List<(long RelationId, string Role)>();
-        await using (var lookup = connection.CreateCommand())
+        var result = new Dictionary<long, List<(long RelationId, string Role)>>();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT way_id, relation_id, role FROM admin_members ORDER BY way_id;";
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
         {
-            lookup.Transaction = transaction;
-            lookup.CommandText = "SELECT relation_id, role FROM admin_members WHERE way_id=$way;";
-            lookup.Parameters.AddWithValue("$way", way.Id!.Value);
-            await using var reader = await lookup.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-                references.Add((reader.GetInt64(0), reader.GetString(1)));
+            var wayId = reader.GetInt64(0);
+            if (!result.TryGetValue(wayId, out var references))
+                result[wayId] = references = [];
+            references.Add((reader.GetInt64(1), reader.GetString(2)));
         }
+        return result;
+    }
 
+    private static async Task CaptureBoundaryWayAsync(SqliteConnection connection, SqliteTransaction transaction,
+        Way way, IReadOnlyList<(long RelationId, string Role)> references, CancellationToken ct)
+    {
         foreach (var reference in references)
         {
             var sequence = 0;
