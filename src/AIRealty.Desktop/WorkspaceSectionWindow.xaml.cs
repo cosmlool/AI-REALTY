@@ -127,7 +127,7 @@ public partial class WorkspaceSectionWindow : Window
     {
         SectionTitleTextBlock.Text = "Прямой поиск объектов";
         SectionDescriptionTextBlock.Text =
-            "Объекты, найденные вне обычных объявлений. Записи остаются потенциальными объектами до отдельного подтверждения. OpenStreetMap — географические зацепки, а не сведения о собственниках или доступности.";
+            "Объекты, найденные вне обычных объявлений. OpenStreetMap contributors, лицензия ODbL 1.0 (openstreetmap.org/copyright). Эти записи — географические зацепки, а не подтверждение собственника, аренды, продажи или доступности.";
         var rows = await (
             from lead in _db.PropertyLeads.AsNoTracking()
             join source in _db.Sources.AsNoTracking() on lead.SourceId equals source.Id
@@ -179,6 +179,7 @@ public partial class WorkspaceSectionWindow : Window
             var pageCount = 0;
             var hasMore = true;
             var failed = false;
+            string? failureMessage = null;
             while (hasMore && pageCount < 1000)
             {
                 SectionStatusTextBlock.Text = pageCount == 0
@@ -189,7 +190,11 @@ public partial class WorkspaceSectionWindow : Window
                 {
                     failed = true;
                     hasMore = false;
-                    SectionStatusTextBlock.Text = $"Импорт остановлен. Статус: {result.Status}. Проверьте журнал запуска источника.";
+                    failureMessage = await _db.CollectionRuns.AsNoTracking()
+                        .Where(x => x.SourceId == source.Id)
+                        .OrderByDescending(x => x.StartedUtc)
+                        .Select(x => x.ErrorSummary)
+                        .FirstOrDefaultAsync();
                     break;
                 }
 
@@ -202,7 +207,11 @@ public partial class WorkspaceSectionWindow : Window
             }
 
             await LoadDirectSearchAsync();
-            if (!failed)
+            if (failed)
+            {
+                SectionStatusTextBlock.Text = $"Импорт OpenStreetMap не завершён. {failureMessage ?? "Причина записана в журнал запуска источника."} Уже сохранённые предыдущие страницы не удалены.";
+            }
+            else
             {
                 SectionStatusTextBlock.Text = hasMore
                     ? $"Импорт приостановлен после {pageCount} страниц. Получено: {totalReceived}; создано: {totalCreated}; обновлено: {totalUpdated}; без изменений: {totalUnchanged}. Нажмите импорт ещё раз для продолжения."
