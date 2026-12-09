@@ -65,6 +65,7 @@ public sealed class OpenStreetMapPbfFeatureScanner
                     }
                     else if (geo is Relation relation && relation.Id is not null)
                     {
+                        await InsertRelationMemberEdgesAsync(connection, transaction, relation, cancellationToken);
                         var tags = ReadTags(relation);
                         if (!OpenStreetMapAdministrativeRelationSelector.TryIdentify(tags, out var region))
                             continue;
@@ -89,6 +90,13 @@ public sealed class OpenStreetMapPbfFeatureScanner
                 }
                 transaction.Commit();
             }
+
+            // Expand nested multipolygon/boundary relations before the way pass. The expansion
+            // is disk-backed and cycle-safe; no approximate geometry fallback is permitted.
+            var expandedRelations = await ExpandNestedBoundaryRelationsAsync(connection, cancellationToken);
+            foreach (var diagnostic in boundaryDiagnostics)
+                diagnostic["expandedNestedRelations"] = expandedRelations.GetValueOrDefault(
+                    Convert.ToInt64(diagnostic["relationId"], CultureInfo.InvariantCulture));
 
             // Boundary way IDs are few; load their relation roles once instead of querying SQLite for every PBF way.
             var boundaryWayReferences = await LoadBoundaryWayReferencesAsync(connection, cancellationToken);
@@ -228,6 +236,10 @@ public sealed class OpenStreetMapPbfFeatureScanner
             CREATE TABLE admin_relations(id INTEGER PRIMARY KEY, name TEXT NOT NULL, iso_code TEXT NOT NULL);
             CREATE TABLE admin_members(relation_id INTEGER NOT NULL, way_id INTEGER NOT NULL, role TEXT NOT NULL,
                 PRIMARY KEY(relation_id, way_id, role));
+            CREATE TABLE relation_member_edges(parent_relation_id INTEGER NOT NULL, member_type INTEGER NOT NULL,
+                member_id INTEGER NOT NULL, role TEXT NOT NULL,
+                PRIMARY KEY(parent_relation_id, member_type, member_id, role));
+            CREATE INDEX ix_relation_member_edges_parent ON relation_member_edges(parent_relation_id);
             CREATE INDEX ix_admin_members_way ON admin_members(way_id);
             CREATE TABLE admin_way_nodes(relation_id INTEGER NOT NULL, way_id INTEGER NOT NULL, role TEXT NOT NULL,
                 sequence INTEGER NOT NULL, node_id INTEGER NOT NULL,
@@ -251,6 +263,85 @@ public sealed class OpenStreetMapPbfFeatureScanner
         command.Parameters.AddWithValue("$lat", node.Latitude!.Value);
         command.Parameters.AddWithValue("$lon", node.Longitude!.Value);
         await command.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task InsertRelationMemberEdgesAsync(SqliteConnection connection,
+        SqliteTransaction transaction, Relation relation, CancellationToken ct)
+    {
+        foreach (var member in relation.Members ?? [])
+        {
+            if (member.Type is not (OsmGeoType.Way or OsmGeoType.Relation)) continue;
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "INSERT OR IGNORE INTO relation_member_edges(parent_relation_id, member_type, member_id, role) VALUES($parent, $type, $id, $role);";
+            command.Parameters.AddWithValue("$parent", relation.Id!.Value);
+            command.Parameters.AddWithValue("$type", (int)member.Type);
+            command.Parameters.AddWithValue("$id", member.Id);
+            command.Parameters.AddWithValue("$role", member.Role?.Trim().ToLowerInvariant() ?? string.Empty);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    private static async Task<Dictionary<long, int>> ExpandNestedBoundaryRelationsAsync(
+        SqliteConnection connection, CancellationToken ct)
+    {
+        var roots = new List<long>();
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT id FROM admin_relations ORDER BY id;";
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct)) roots.Add(reader.GetInt64(0));
+        }
+
+        var expandedCounts = new Dictionary<long, int>();
+        foreach (var root in roots)
+        {
+            var queue = new Queue<(long RelationId, string InheritedRole, HashSet<long> Path)>();
+            queue.Enqueue((root, string.Empty, new HashSet<long> { root }));
+            var visited = new HashSet<(long RelationId, string Role)>();
+            var expanded = 0;
+            while (queue.Count > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                var current = queue.Dequeue();
+                if (!visited.Add((current.RelationId, current.InheritedRole))) continue;
+                await using var command = connection.CreateCommand();
+                command.CommandText = "SELECT member_type, member_id, role FROM relation_member_edges WHERE parent_relation_id=$parent ORDER BY member_id;";
+                command.Parameters.AddWithValue("$parent", current.RelationId);
+                await using var reader = await command.ExecuteReaderAsync(ct);
+                var nested = new List<(long Id, string Role)>();
+                while (await reader.ReadAsync(ct))
+                {
+                    var type = (OsmGeoType)reader.GetInt32(0);
+                    var memberId = reader.GetInt64(1);
+                    var ownRole = reader.GetString(2);
+                    var effectiveRole = ownRole is "outer" or "inner" ? ownRole : current.InheritedRole;
+                    if (type == OsmGeoType.Way)
+                    {
+                        if (effectiveRole is not ("outer" or "inner")) continue;
+                        await using var insert = connection.CreateCommand();
+                        insert.CommandText = "INSERT OR IGNORE INTO admin_members(relation_id, way_id, role) VALUES($root, $way, $role);";
+                        insert.Parameters.AddWithValue("$root", root);
+                        insert.Parameters.AddWithValue("$way", memberId);
+                        insert.Parameters.AddWithValue("$role", effectiveRole);
+                        await insert.ExecuteNonQueryAsync(ct);
+                    }
+                    else if (type == OsmGeoType.Relation && effectiveRole is "outer" or "inner" && !current.Path.Contains(memberId))
+                    {
+                        nested.Add((memberId, effectiveRole));
+                    }
+                }
+                await reader.DisposeAsync();
+                foreach (var item in nested)
+                {
+                    var path = new HashSet<long>(current.Path) { item.Id };
+                    queue.Enqueue((item.Id, item.Role, path));
+                    expanded++;
+                }
+            }
+            expandedCounts[root] = expanded;
+        }
+        return expandedCounts;
     }
 
     private static async Task InsertAdministrativeRelationAsync(SqliteConnection connection,
