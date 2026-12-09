@@ -81,3 +81,8 @@ AI-REALTY должен находить физические коммерчес�
 ## Диагностика фактических административных relations (stage 045)
 
 Scanner writes a local JSON diagnostic report to %LOCALAPPDATA%\\AI-REALTY\\OpenStreetMap\\scan-work\\boundary-diagnostics-latest.json on success or failure. It records relation IDs, ISO/name tags, member type/role counts, direct outer/inner ways, nested relation count, ring closure counts, missing node coordinates, staged candidate count and failure details. This report is evidence for adapting the parser to the current extract; it does not permit approximate geographic fallback. Stage 045 code commit: b06b62461e5846cd1786e5e5259a67a8e0a4ff8a; CI pending.
+
+
+## Вложенные administrative relations (этап 046)
+
+Для PBF, где целевые administrative boundary relations содержат вложенные relation members, scanner сохраняет relation edges в SQLite и раскрывает их до набора boundary ways. Роли outer/inner наследуются по вложенной структуре, явная роль дочернего member имеет приоритет. Обход ограничен branch path и visited set для защиты от циклов. Нецелевые роли без наследуемой outer/inner роли не включаются. Реальная совместимость с текущим Geofabrik extract остаётся открытой до фактического импорта; приближённая география не используется.
