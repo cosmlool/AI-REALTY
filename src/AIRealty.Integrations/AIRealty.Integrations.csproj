@@ -5,5 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="../AIRealty.Application/AIRealty.Application.csproj" />
     <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="OsmSharp" />
   </ItemGroup>
 </Project>

@@ -24,7 +24,7 @@ AI-REALTY должен находить физические коммерчес�
 
 ## Этап 036 — реализация
 
-- Пакет: OsmSharp 6.2.0 либо более новая стабильная версия после проверки совместимости; не использовать prerelease без необходимости.
+- Пакет: OsmSharp 7.0.0-pre028 (MIT). Выбрана актуальная линия 7.x, поскольку стабильная 6.2.0 опубликована в 2019 году; prerelease изолирован внутри Integrations и должен пройти Windows CI. SQLite node index использует Microsoft.Data.Sqlite 10.0.13.
 - URL: https://download.geofabrik.de/russia/central-fed-district-latest.osm.pbf
 - Хранение PBF и временного индекса — в LocalApplicationData, вне Git.
 - Pipeline: download → verify → extract administrative boundaries → build node-coordinate index → stream tagged nodes/ways → exact region polygon filter → PropertyDiscoveryRecord → paged persistence.

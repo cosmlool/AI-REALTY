@@ -370,3 +370,10 @@ Application поддерживает несколько DealRequestLocation на
 ## OpenStreetMap regional extract — implementation in progress
 
 The first implementation slice adds a streaming Geofabrik PBF downloader under `%LOCALAPPDATA%\\AI-REALTY\\OpenStreetMap`. It validates the provider's published MD5 before atomically replacing the previous extract and reuses an unchanged local file. The downloader is registered through `IHttpClientFactory` and covered by tests. It does not yet parse PBF, create property leads, or expose a user import command; OSM remains an unconnected source until those pieces and exact Moscow/Moscow Oblast polygon filtering are complete.
+
+
+## OpenStreetMap PBF parser — implementation in progress
+
+OsmSharp 7.0.0-pre028 and Microsoft.Data.Sqlite 10.0.13 are isolated in Integrations. `OpenStreetMapPbfFeatureScanner` performs two passes: a disk-backed SQLite index of node coordinates, then extraction of commercial POI nodes and tagged commercial/office/retail/warehouse/industrial ways. Building centroids are calculated only for closed, non-degenerate polygons. The output preserves OSM type/id, source URL, tags, snapshot time and ODbL marker, but excludes contributor metadata.
+
+The scanner is not yet a registered property-discovery adapter: exact Moscow/Moscow Oblast administrative multipolygon filtering, relation assembly, bounded paging/spooling and persistence through `PropertyDiscoveryService` remain required before enabling it in the UI.
