@@ -192,7 +192,7 @@ public partial class WorkspaceSectionWindow : Window
                     hasMore = false;
                     failureMessage = await _db.CollectionRuns.AsNoTracking()
                         .Where(x => x.SourceId == source.Id)
-                        .OrderByDescending(x => x.StartedUtc)
+                        .OrderByDescending(x => x.Id)
                         .Select(x => x.ErrorSummary)
                         .FirstOrDefaultAsync();
                     break;
