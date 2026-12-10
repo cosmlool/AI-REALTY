@@ -1689,3 +1689,20 @@ AI-REALTY имеет два равноправных контура поиска
 - Пользователь запускает «Импортировать OpenStreetMap», затем открывает «Открыть отчёт OSM» и передаёт JSON.
 - По фактическому JSON проверяем relation IDs, nested relation expansion, member roles, closed/unclosed rings, missing boundary node coordinates, число staged/emitted features и число PropertyLead в БД.
 - При обнаружении несовместимости исправляем scanner по реальной структуре PBF. Bbox fallback не добавлять.
+
+
+## 2026-12-10 — Этап 047: CI завершён успешно
+
+### Сделано
+- Исправлена ошибка сборки кнопки открытия OSM-отчёта: добавлен `using System.IO;` в `WorkspaceSectionWindow.xaml.cs` (commit `210e47bee16df28978670ee7d88aee3ca9a70cbf`).
+- Первичный CI run 48563018824 завершился ошибкой компиляции из-за отсутствовавшего namespace; повторный run 48564315082 завершился успешно.
+- Подтверждены Release Build без warnings/errors, Domain 3/3, Infrastructure 107/107, всего 110/110, EF Core snapshot без изменений, self-contained win-x64 publish, проверка runtime и `map.html`, загрузка артефакта.
+- Артефакт ID `16414612188`, 128,964,988 bytes; SHA-256 `3fa4f6ce1ee0da6e8f83a80791d4a9dab3629ee302092f71b59491202ca2a521`.
+
+### Делаем сейчас
+- Ожидаем фактический запуск полного актуального Geofabrik PBF на Windows. Это единственный способ подтвердить реальные relation IDs и геометрию RU-MOW/RU-MOS; unit tests и CI не заменяют этот smoke test.
+
+### Будем делать
+- После импорта открыть `boundary-diagnostics-latest.json` кнопкой «Открыть отчёт OSM» и проверить обе границы, nested relation expansion, member roles, closed/unclosed rings, missing boundary node coordinates, staged/emitted counts и число PropertyLead.
+- Если реальная структура PBF отличается от предположений scanner, исправить парсер по фактическому отчёту. Не использовать bbox fallback.
+- Затем проверить повторный импорт, отсутствие дублей и точки на карте.
