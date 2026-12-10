@@ -1,8 +1,8 @@
 # AI-REALTY — контрольная точка проекта
 
 Дата: 2026-12-10
-Версия документа: 1.36
-Статус: этап 046 — раскрытие вложенных административных relations прошло Windows CI; этап 047 — доступ к диагностическому отчёту добавлен в UI. Реальный импорт PBF остаётся открытым
+Версия документа: 1.37
+Статус: этапы 046–047 завершены по коду и Windows CI. Реальный импорт актуального PBF и проверка геометрии границ остаются открытыми
 
 ## Назначение
 
@@ -630,7 +630,7 @@ CI run 47383498759 обнаружил literal \\n в DealRequestsWindow.xaml.cs.
 - Обход использует очередь, visited key (relationId, effectiveRole) и branch path для защиты от циклов; way IDs добавляются в admin_members через INSERT OR IGNORE. Геометрия по-прежнему собирается только из реальных ways/nodes; bbox fallback отсутствует.
 - Добавлены unit tests для наследования outer/inner, приоритета дочерней роли и игнорирования subarea/пустой роли без наследования.
 - Кодовые commits: 5f4fe53170e1fd0f8a52644040e571f518749988, 7e0baa59beee3e4a7ffb7e79be925eb404947776, 1a0d0c15cb820afb4fe0585111d3d353ed4bd9ff, 65ae4ce64664c042b8cc08c8e46ee6803150fc7a, 4adf116de6737d574adb8bfd99fc5797aa7db882.
-- CI stage 046 ещё не подтверждён; проверять итоговый head и все шаги.
+- Этап 046 подтверждён Windows CI run 48421078734: 110/110 тестов, сборка без предупреждений/ошибок, EF snapshot и self-contained publish успешны.
 - Делаем сейчас: проверка сборки, тестов, EF snapshot и self-contained publish; затем исправление любых найденных ошибок.
 - Будем делать: после зелёного CI — фактический запуск на текущем Geofabrik PBF, анализ boundary-diagnostics-latest.json, проверка количества PropertyLead и отображения точек на карте. До реального запуска корректность relation composition не считать доказанной.
 
@@ -641,5 +641,17 @@ CI run 47383498759 обнаружил literal \\n в DealRequestsWindow.xaml.cs.
 - Кнопка открывает последний `boundary-diagnostics-latest.json` стандартным приложением Windows. Если отчёта ещё нет, открывается папка диагностики, а интерфейс объясняет, что сначала нужно запустить импорт.
 - Путь отчёта соответствует scanner working directory: `%LOCALAPPDATA%\\AI-REALTY\\OpenStreetMap\\scan-work\\boundary-diagnostics-latest.json`.
 - Это не имитация успешного импорта: кнопка только открывает существующий файл или папку. Реальные relation IDs, кольца и количество объектов будут известны после запуска актуального PBF.
-- Делаем сейчас: проверка Windows CI для кнопки диагностики и обновление артефакта.
-- Будем делать: получить JSON после пользовательского импорта, проверить RU-MOW/RU-MOS, nested relations, closed/unclosed rings, missing coordinates и количество PropertyLead; затем исправить scanner по реальным данным, если потребуется.
+- Сделано: исправлен отсутствующий `using System.IO;` (commit `210e47bee16df28978670ee7d88aee3ca9a70cbf`); успешный CI run 48564315082.
+- Артефакт: ID `16414612188`, размер 128,964,988 bytes, SHA-256 `3fa4f6ce1ee0da6e8f83a80791d4a9dab3629ee302092f71b59491202ca2a521`.
+- Делаем сейчас: ожидаем фактический запуск OSM PBF на пользовательском Windows ПК; код и CI не заменяют реальную проверку данных.
+- Будем делать: получить `boundary-diagnostics-latest.json`, проверить RU-MOW/RU-MOS, nested relations, closed/unclosed rings, missing coordinates и число PropertyLead; исправить scanner по реальным данным, если потребуется.
+
+
+## Итог этапа 047 — CI подтверждён
+
+- Исправление отсутствующего `using System.IO;` внесено commit `210e47bee16df28978670ee7d88aee3ca9a70cbf`.
+- Успешный Windows CI: https://github.com/cosmlool/AI-REALTY/actions/runs/48564315082 — Restore, Release Build, Test, EF snapshot, self-contained publish, verify и upload завершились успешно.
+- Тесты: Domain 3/3, Infrastructure 107/107, всего 110/110; сборка 0 warnings / 0 errors; EF Core сообщает, что изменений модели после последней миграции нет.
+- Публикация: 783 файла, 303.7 MB распакованного содержимого. Артефакт `AI-REALTY-win-x64-self-contained`, ID `16414612188`, размер 128,964,988 bytes, SHA-256 `3fa4f6ce1ee0da6e8f83a80791d4a9dab3629ee302092f71b59491202ca2a521`.
+- Первый CI этапа 047 (run 48563018824) выявил отсутствующий `System.IO`; исправление подтверждено повторной сборкой.
+- Делаем сейчас: реальный запуск полного Geofabrik PBF и анализ отчёта границ. Будем делать: проверить реальные relation IDs, кольца, координаты, число найденных leads, повторный импорт и отображение точек на карте. До этого OSM нельзя считать проверенным на реальных данных.
