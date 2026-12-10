@@ -441,3 +441,8 @@ The scanner now stores relation-member edges in its disk-backed SQLite staging d
 ## Этап 047 — доступ к диагностике OSM
 
 В разделе «Прямой поиск объектов» доступна кнопка «Открыть отчёт OSM». Она открывает последний JSON отчёт scanner по пути `%LOCALAPPDATA%\\AI-REALTY\\OpenStreetMap\\scan-work\\boundary-diagnostics-latest.json`; до первого сканирования открывает папку диагностики и сообщает, что отчёт появится после импорта. Кнопка не запускает импорт и не подменяет реальные диагностические данные. Проверка нового UI изменения выполняется отдельным Windows CI.
+
+
+## Этап 047 — OSM diagnostics UI: CI status
+
+Кнопка «Открыть отчёт OSM» в разделе «Прямой поиск объектов» открывает последний JSON отчёт scanner или папку диагностики до первого импорта. Исправлен missing `System.IO` namespace. Windows CI run 48564315082 успешен: Release Build 0 warnings / 0 errors, 110/110 tests, EF Core snapshot clean, self-contained win-x64 publish и artifact upload успешны. Это подтверждает сборку, но не реальную геометрию границ на PBF. Фактический импорт актуальной Geofabrik выгрузки остаётся обязательным.
