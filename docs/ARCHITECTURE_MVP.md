@@ -436,3 +436,8 @@ The PBF scanner writes OpenStreetMap/scan-work/boundary-diagnostics-latest.json 
 ## OSM nested administrative relations (stage 046)
 
 The scanner now stores relation-member edges in its disk-backed SQLite staging database and expands nested relation members from the selected Moscow/Moscow Oblast root relations before collecting boundary ways. Outer/inner roles are inherited through nested relation edges; an explicit child outer/inner role overrides the inherited role. Non-boundary roles such as subarea are ignored unless they inherit an outer/inner role. Traversal uses a branch path for cycle prevention and a visited set keyed by relation ID and effective role. Boundary way rows are inserted idempotently. Unit tests cover role inheritance, child override and ignored non-boundary roles. This does not yet prove compatibility with the current real Geofabrik extract; a full real-PBF smoke test remains mandatory. Stage 045 diagnostics code passed run 48420479984. Stage 046 CI pending.
+
+
+## Этап 047 — доступ к диагностике OSM
+
+В разделе «Прямой поиск объектов» доступна кнопка «Открыть отчёт OSM». Она открывает последний JSON отчёт scanner по пути `%LOCALAPPDATA%\\AI-REALTY\\OpenStreetMap\\scan-work\\boundary-diagnostics-latest.json`; до первого сканирования открывает папку диагностики и сообщает, что отчёт появится после импорта. Кнопка не запускает импорт и не подменяет реальные диагностические данные. Проверка нового UI изменения выполняется отдельным Windows CI.

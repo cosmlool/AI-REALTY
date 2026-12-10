@@ -26,6 +26,9 @@
             <Button x:Name="ImportOpenStreetMapButton" Content="Импортировать OpenStreetMap" MinWidth="220" Height="34"
                     Padding="12,4" Margin="0,0,8,6" Visibility="Collapsed"
                     Click="ImportOpenStreetMapButton_Click" />
+            <Button x:Name="OpenOpenStreetMapDiagnosticsButton" Content="Открыть отчёт OSM" MinWidth="155" Height="34"
+                    Padding="12,4" Margin="0,0,8,6" Visibility="Collapsed"
+                    Click="OpenOpenStreetMapDiagnosticsButton_Click" />
             <Button x:Name="CancelOpenStreetMapImportButton" Content="Отменить импорт" MinWidth="140" Height="34"
                     Padding="12,4" Margin="0,0,8,6" Visibility="Collapsed"
                     Click="CancelOpenStreetMapImportButton_Click" />

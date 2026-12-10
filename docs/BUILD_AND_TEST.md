@@ -237,3 +237,12 @@ CI для кода: https://github.com/cosmlool/AI-REALTY/actions/runs/484193545
 ## Этап 046 — вложенные relations
 
 Проверить в CI: Release Build, полный набор тестов, EF Core model snapshot, self-contained win-x64 publish, verify publish output и upload artifact. После CI обязательно выполнить импорт актуального Geofabrik PBF. Диагностический JSON должен содержать expandedNestedRelations для каждой целевой границы; проверить отсутствие циклов, незамкнутых колец и missing boundary node coordinates.
+
+
+## Диагностика OpenStreetMap на пользовательском компьютере
+
+В разделе «Прямой поиск объектов» нажмите «Открыть отчёт OSM». Отчёт `boundary-diagnostics-latest.json` создаётся после запуска импорта, в том числе при ошибке сканирования, по пути:
+
+`%LOCALAPPDATA%\\AI-REALTY\\OpenStreetMap\\scan-work\\boundary-diagnostics-latest.json`
+
+Если файла ещё нет, приложение откроет папку диагностики. Сначала запустите «Импортировать OpenStreetMap», дождитесь завершения или ошибки, затем откройте отчёт и передайте JSON для анализа. Отчёт содержит фактические relation IDs, состав members, outer/inner rings, незамкнутые сегменты, отсутствующие координаты и счётчики сканирования. Не передавайте PBF целиком.

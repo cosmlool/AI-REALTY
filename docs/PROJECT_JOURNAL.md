@@ -1661,8 +1661,31 @@ AI-REALTY имеет два равноправных контура поиска
 - Обход защищён от циклов branch path и от повторной обработки relation с той же эффективной ролью. Way membership вставляется с INSERT OR IGNORE.
 - Добавлены тесты для role inheritance/override и нецелевых ролей.
 - Кодовые commits: 5f4fe53170e1fd0f8a52644040e571f518749988, 7e0baa59beee3e4a7ffb7e79be925eb404947776, 1a0d0c15cb820afb4fe0585111d3d353ed4bd9ff, 65ae4ce64664c042b8cc08c8e46ee6803150fc7a, 4adf116de6737d574adb8bfd99fc5797aa7db882.
-- CI для итогового кода ещё выполняется/ожидается; не считать этап завершённым до зелёного Windows workflow.
+- Итоговый Windows CI run https://github.com/cosmlool/AI-REALTY/actions/runs/48421078734 — success: Release Build 0 warnings / 0 errors; Domain 3/3; Infrastructure 107/107; всего 110/110; EF Core snapshot clean; self-contained win-x64 publish, verification и artifact upload успешны. Артефакт ID 16340714682, 128,964,365 bytes, SHA-256 b9494a5129955f8636854241afe83daeac620f19850462bf0c3d6c348edb3a8c.
 
 ### Будем делать
 - После CI — реальный PBF import на Windows и анализ boundary-diagnostics-latest.json; проверить relation IDs, ring closure, отсутствие missing nodes, число найденных leads, повторный импорт и карту.
 - Если реальная структура не соответствует предположениям по role inheritance, адаптировать парсер по диагностике, не использовать bbox fallback.
+
+
+## 2026-12-10 — Этап 047: открытие отчёта диагностики OSM из приложения
+
+### Сделано
+- В разделе «Прямой поиск объектов» добавлена кнопка «Открыть отчёт OSM».
+- Если `boundary-diagnostics-latest.json` существует, он открывается стандартным приложением Windows; если ещё нет — открывается папка `%LOCALAPPDATA%\\AI-REALTY\\OpenStreetMap\\scan-work`, а статус подсказывает сначала выполнить импорт.
+- Кнопка видима только в разделе прямого поиска. Она не запускает сканирование и не заявляет об успехе импорта.
+- Путь совпадает с workingDirectory, который передаётся scanner через OSM adapter.
+
+### Проверки и ограничения
+- Код этапа 046 прошёл Windows CI run 48421078734: Build 0 warnings / 0 errors; Domain 3/3; Infrastructure 107/107; всего 110/110; EF snapshot clean; self-contained publish и artifact upload успешны.
+- Этап 047 ожидает отдельного Windows CI.
+- Реальный импорт PBF и проверка фактических RU-MOW/RU-MOS relation geometry по-прежнему не выполнены.
+
+### Делаем сейчас
+- Проверяем сборку, тесты, EF snapshot и self-contained publish новой кнопки диагностики.
+
+### Будем делать
+- После CI передать новую сборку пользователю.
+- Пользователь запускает «Импортировать OpenStreetMap», затем открывает «Открыть отчёт OSM» и передаёт JSON.
+- По фактическому JSON проверяем relation IDs, nested relation expansion, member roles, closed/unclosed rings, missing boundary node coordinates, число staged/emitted features и число PropertyLead в БД.
+- При обнаружении несовместимости исправляем scanner по реальной структуре PBF. Bbox fallback не добавлять.

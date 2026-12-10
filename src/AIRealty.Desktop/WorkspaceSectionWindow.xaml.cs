@@ -55,6 +55,7 @@ public partial class WorkspaceSectionWindow : Window
         OpenDetailsButton.Visibility = Visibility.Collapsed;
         OpenInteractiveMapButton.Visibility = Visibility.Collapsed;
         ImportOpenStreetMapButton.Visibility = Visibility.Collapsed;
+        OpenOpenStreetMapDiagnosticsButton.Visibility = Visibility.Collapsed;
         CancelOpenStreetMapImportButton.Visibility = Visibility.Collapsed;
         OpenStreetMapImportProgressBar.Visibility = Visibility.Collapsed;
 
@@ -150,7 +151,36 @@ public partial class WorkspaceSectionWindow : Window
         RecordsDataGrid.ItemsSource = rows;
         OpenDetailsButton.Visibility = Visibility.Visible;
         ImportOpenStreetMapButton.Visibility = Visibility.Visible;
+        OpenOpenStreetMapDiagnosticsButton.Visibility = Visibility.Visible;
         SectionStatusTextBlock.Text = $"Загружено записей: {rows.Count}. Неподтверждённая запись не считается доказанным правом собственности.";
+    }
+
+    private void OpenOpenStreetMapDiagnosticsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var diagnosticsDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AI-REALTY", "OpenStreetMap", "scan-work");
+        var reportPath = Path.Combine(diagnosticsDirectory, "boundary-diagnostics-latest.json");
+
+        try
+        {
+            Directory.CreateDirectory(diagnosticsDirectory);
+            var targetPath = File.Exists(reportPath) ? reportPath : diagnosticsDirectory;
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = targetPath,
+                UseShellExecute = true
+            });
+
+            SectionStatusTextBlock.Text = File.Exists(reportPath)
+                ? "Открыт последний отчёт OSM. При необходимости приложите boundary-diagnostics-latest.json к сообщению."
+                : "Отчёта пока нет. Сначала запустите «Импортировать OpenStreetMap», затем откройте отчёт повторно.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Не удалось открыть диагностику OpenStreetMap: {exception.Message}", "AI-REALTY",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private async void ImportOpenStreetMapButton_Click(object sender, RoutedEventArgs e)
