@@ -53,20 +53,24 @@ public sealed class OpenStreetMapPropertyDiscoveryAdapter(
         var page = await snapshotStore.ReadPageAsync(
             path, checksum, request.ContinuationCursor, request.PageSize, cancellationToken);
 
-        var records = page.Features.Select(feature => new PropertyDiscoveryRecord(
-            feature.ExternalRecordId,
-            feature.SourceUrl,
-            feature.DisplayName,
-            feature.PropertyType,
-            null,
-            null,
-            null,
-            null,
-            feature.LatitudeE6,
-            feature.LongitudeE6,
-            null,
-            feature.RawJson,
-            feature.ObservedAtUtc)).ToArray();
+        var records = page.Features.Select(feature =>
+        {
+            var metadata = OpenStreetMapPropertyMetadataExtractor.Extract(feature.RawJson);
+            return new PropertyDiscoveryRecord(
+                feature.ExternalRecordId,
+                feature.SourceUrl,
+                feature.DisplayName,
+                feature.PropertyType,
+                metadata.AddressText,
+                metadata.Region,
+                metadata.City,
+                metadata.District,
+                feature.LatitudeE6,
+                feature.LongitudeE6,
+                metadata.ApproxAreaHundredthsSqm,
+                feature.RawJson,
+                feature.ObservedAtUtc);
+        }).ToArray();
 
         return new DiscoveryPage<PropertyDiscoveryRecord>(records, page.NextCursor, page.HasMore, []);
     }

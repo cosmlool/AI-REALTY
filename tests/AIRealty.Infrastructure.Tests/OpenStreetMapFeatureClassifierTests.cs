@@ -204,3 +204,96 @@ public sealed class OpenStreetMapNestedRelationRoleResolverTests
         Assert.Equal(expectedRole, role);
     }
 }
+
+
+public sealed class OpenStreetMapPropertyMetadataExtractorTests
+{
+    [Fact]
+    public void ExtractsExplicitAddressTagsAndApproximateFootprintArea()
+    {
+        const string raw = """
+            {
+              "geometry_area_m2": 123.456,
+              "tags": {
+                "addr:street": "Тверская улица",
+                "addr:housenumber": "10",
+                "addr:city": "Москва",
+                "addr:state": "Москва",
+                "addr:suburb": "Тверской"
+              }
+            }
+            """;
+
+        var metadata = OpenStreetMapPropertyMetadataExtractor.Extract(raw);
+
+        Assert.Equal("Тверская улица, 10", metadata.AddressText);
+        Assert.Equal("Москва", metadata.Region);
+        Assert.Equal("Москва", metadata.City);
+        Assert.Equal("Тверской", metadata.District);
+        Assert.Equal(12_346, metadata.ApproxAreaHundredthsSqm);
+    }
+
+    [Fact]
+    public void PrefersFullAddressAndDoesNotInventMissingFields()
+    {
+        const string raw = """
+            {
+              "geometry_area_m2": 0,
+              "tags": {
+                "addr:full": "Москва, улица Пример, 5",
+                "addr:street": "Другая улица",
+                "addr:housenumber": "1"
+              }
+            }
+            """;
+
+        var metadata = OpenStreetMapPropertyMetadataExtractor.Extract(raw);
+
+        Assert.Equal("Москва, улица Пример, 5", metadata.AddressText);
+        Assert.Null(metadata.Region);
+        Assert.Null(metadata.City);
+        Assert.Null(metadata.District);
+        Assert.Null(metadata.ApproxAreaHundredthsSqm);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-json")]
+    [InlineData("{\"tags\":[]}")]
+    public void ReturnsEmptyMetadataForMissingOrInvalidPayload(string? raw)
+    {
+        var metadata = OpenStreetMapPropertyMetadataExtractor.Extract(raw);
+
+        Assert.Null(metadata.AddressText);
+        Assert.Null(metadata.Region);
+        Assert.Null(metadata.City);
+        Assert.Null(metadata.District);
+        Assert.Null(metadata.ApproxAreaHundredthsSqm);
+    }
+}
+
+public sealed class OpenStreetMapPolygonAreaTests
+{
+    [Fact]
+    public void CalculatesApproximateAreaForClosedRectangle()
+    {
+        var points = new[] { (55.0, 37.0), (55.0, 37.001), (55.001, 37.001), (55.001, 37.0), (55.0, 37.0) };
+
+        var area = OpenStreetMapPolygonGeometry.TryGetAreaSquareMeters(points);
+
+        Assert.NotNull(area);
+        Assert.InRange(area.Value, 7_000d, 8_000d);
+    }
+
+    [Fact]
+    public void RejectsOpenDegenerateOrInvalidPolygonArea()
+    {
+        Assert.Null(OpenStreetMapPolygonGeometry.TryGetAreaSquareMeters(
+            new[] { (55.0, 37.0), (55.0, 37.1), (55.1, 37.1) }));
+        Assert.Null(OpenStreetMapPolygonGeometry.TryGetAreaSquareMeters(
+            new[] { (55.0, 37.0), (55.1, 37.1), (55.2, 37.2), (55.0, 37.0) }));
+        Assert.Null(OpenStreetMapPolygonGeometry.TryGetAreaSquareMeters(
+            new[] { (double.NaN, 37.0), (55.1, 37.1), (55.2, 37.2), (double.NaN, 37.0) }));
+    }
+}

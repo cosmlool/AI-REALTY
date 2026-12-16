@@ -131,7 +131,8 @@ public sealed class OpenStreetMapPbfFeatureScanner
                         if (centroid is null) { skippedWays++; continue; }
                         await StageFeatureAsync(connection, transaction,
                             CreateFeature("way", way.Id.Value, tags, type, centroid.Value.Latitude,
-                                centroid.Value.Longitude, snapshotUtc), cancellationToken);
+                                centroid.Value.Longitude, snapshotUtc,
+                                OpenStreetMapPolygonGeometry.TryGetAreaSquareMeters(coordinates)), cancellationToken);
                     }
                 }
                 transaction.Commit();
@@ -554,13 +555,13 @@ public sealed class OpenStreetMapPbfFeatureScanner
 
     private static OpenStreetMapFeature CreateFeature(string elementType, long id,
         IReadOnlyDictionary<string, string> tags, string propertyType, double latitude, double longitude,
-        DateTimeOffset snapshotUtc)
+        DateTimeOffset snapshotUtc, double? geometryAreaSquareMeters = null)
     {
         var name = Get(tags, "name") ?? Get(tags, "name:ru") ?? $"{propertyType} OSM {elementType}/{id}";
         var payload = JsonSerializer.Serialize(new
         {
             source = "OpenStreetMap", license = "ODbL-1.0", element_type = elementType,
-            element_id = id, snapshot_utc = snapshotUtc.ToUniversalTime(), tags
+            element_id = id, snapshot_utc = snapshotUtc.ToUniversalTime(), geometry_area_m2 = geometryAreaSquareMeters, tags
         });
         return new OpenStreetMapFeature($"{elementType}/{id}",
             $"https://www.openstreetmap.org/{elementType}/{id}", name, propertyType,
@@ -664,6 +665,37 @@ public sealed class OpenStreetMapFeatureClassifier
 
 public static class OpenStreetMapPolygonGeometry
 {
+    private const double EarthRadiusMeters = 6_371_008.8;
+
+    public static double? TryGetAreaSquareMeters(
+        IReadOnlyList<(double Latitude, double Longitude)> points)
+    {
+        if (points.Count < 4 || points[0] != points[^1] ||
+            points.Any(point => !double.IsFinite(point.Latitude) || !double.IsFinite(point.Longitude) ||
+                point.Latitude is < -90 or > 90 || point.Longitude is < -180 or > 180))
+            return null;
+
+        var meanLatitude = points.Take(points.Count - 1).Average(point => point.Latitude) * Math.PI / 180d;
+        var cosine = Math.Cos(meanLatitude);
+        if (!double.IsFinite(cosine) || Math.Abs(cosine) < 1e-8)
+            return null;
+
+        double twiceArea = 0;
+        for (var index = 0; index < points.Count - 1; index++)
+        {
+            var first = points[index];
+            var second = points[index + 1];
+            var x1 = EarthRadiusMeters * first.Longitude * Math.PI / 180d * cosine;
+            var y1 = EarthRadiusMeters * first.Latitude * Math.PI / 180d;
+            var x2 = EarthRadiusMeters * second.Longitude * Math.PI / 180d * cosine;
+            var y2 = EarthRadiusMeters * second.Latitude * Math.PI / 180d;
+            twiceArea += x1 * y2 - x2 * y1;
+        }
+
+        var area = Math.Abs(twiceArea) / 2d;
+        return double.IsFinite(area) && area > 0 ? area : null;
+    }
+
     public static (double Latitude, double Longitude)? TryGetCentroid(
         IReadOnlyList<(double Latitude, double Longitude)> points)
     {
