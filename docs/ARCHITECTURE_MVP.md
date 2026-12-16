@@ -446,3 +446,10 @@ The scanner now stores relation-member edges in its disk-backed SQLite staging d
 ## Этап 047 — OSM diagnostics UI: CI status
 
 Кнопка «Открыть отчёт OSM» в разделе «Прямой поиск объектов» открывает последний JSON отчёт scanner или папку диагностики до первого импорта. Исправлен missing `System.IO` namespace. Windows CI run 48564315082 успешен: Release Build 0 warnings / 0 errors, 110/110 tests, EF Core snapshot clean, self-contained win-x64 publish и artifact upload успешны. Это подтверждает сборку, но не реальную геометрию границ на PBF. Фактический импорт актуальной Geofabrik выгрузки остаётся обязательным.
+
+
+## Этап 048 — адресная и геометрическая метаинформация OSM
+
+OSM scanner добавляет в raw payload вычисленную geometry_area_m2 для замкнутых way-полигонов. OpenStreetMapPolygonGeometry.TryGetAreaSquareMeters использует локальную проекцию с поправкой на среднюю широту; некорректная геометрия возвращает null. OpenStreetMapPropertyMetadataExtractor разбирает только явно присутствующие addr:* / state tags и геометрическую площадь. Adapter передаёт адрес, регион, город, район и оценочную площадь в общий PropertyDiscoveryRecord, а существующий PropertyDiscoveryService сохраняет их в PropertyLead.
+
+Площадь является footprint polygon, не внутренней/арендной площадью помещения. Отсутствующие address tags не дополняются reverse geocoding и не выводятся из координат. Кодовый commit 18a643038faf1d8a1d2f455323b2a12c73c369cd; CI ожидается. Реальная проверка на актуальном Geofabrik PBF остаётся открытой.

@@ -253,3 +253,17 @@ CI для кода: https://github.com/cosmlool/AI-REALTY/actions/runs/484193545
 Windows CI run 48564315082: Restore, Release Build, Test, EF Core snapshot, self-contained win-x64 publish, verify и upload успешны. Тесты: Domain 3/3, Infrastructure 107/107, всего 110/110; Build 0 warnings / 0 errors. Артефакт ID `16414612188`, SHA-256 `3fa4f6ce1ee0da6e8f83a80791d4a9dab3629ee302092f71b59491202ca2a521`.
 
 Ручной smoke test: скачайте и распакуйте весь архив, запустите `AIRealty.Desktop.exe`, откройте «Прямой поиск объектов», запустите «Импортировать OpenStreetMap» и дождитесь завершения/ошибки. Затем нажмите «Открыть отчёт OSM» и передайте только `boundary-diagnostics-latest.json` для анализа (PBF целиком не нужен). Проверяются обе административные границы RU-MOW/RU-MOS, вложенные relation members, closed/unclosed rings, отсутствующие координаты, число staged/emitted features и число PropertyLead. Пока этот шаг не выполнен, корректность импорта реальной выгрузки не подтверждена.
+
+
+## Этап 048 — проверка OSM адресов и footprint area
+
+Автоматические тесты проверяют:
+- извлечение addr:full с приоритетом над составным адресом;
+- сборку адреса из addr:street и addr:housenumber;
+- извлечение addr:state, addr:city, addr:suburb / district;
+- отсутствие выдуманных полей при неполных/невалидных payload;
+- расчёт ориентировочной площади замкнутого way-полигона и отказ для открытого, вырожденного или невалидного контура.
+
+При ручной проверке помните: ApproxAreaHundredthsSqm из OSM — footprint геометрии, а не площадь помещений/GLA/NLA. Для точных площадей использовать сведения объявлений или документы, сохраняя происхождение поля. Address поля появляются только если их явно размечали участники OSM.
+
+Кодовый commit: 18a643038faf1d8a1d2f455323b2a12c73c369cd; Windows CI ещё выполняется.
